@@ -157,7 +157,11 @@ jobs:
     # Playwright da época (1.56) não tinha Chromium para ela; o site ficou 4 dias sem publicar. O @playwright/test
     # (1.64) já conhece o 26.04: para mudar de Ubuntu, troque aqui nos dois jobs e confira os testes do navegador no PR.
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Soma dos limites de cada etapa (coleta 110, conferência 10, verificação 30, Minas Nossa 65 + 10 de conferência,
+    # caches 15, montagem do site 15, links 10) mais 30 de folga para as etapas curtas sem limite. Até 03/12/2026 era 120: a coleta do Brasil (de 77 a 101 min) mais a de MG (de 30 a 57 min)
+    # passavam disso, o GitHub cancelava o job inteiro e nada era publicado nem guardado no cache (de 25/11 a 03/12/2026,
+    # só 1 de 15 execuções terminou). etl/tests/test_workflow.py confere a conta quando um limite muda.
+    timeout-minutes: 300
     permissions:
       contents: read
       actions: read  # para achar a última cópia publicada do site, se a coleta do Brasil falhar
@@ -169,6 +173,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r etl/requirements.txt
+      # O cache guarda o que cada leitura aos poucos (Transferegov, punições, STF, passagens...) já leu. Ele é salvo
+      # logo depois da coleta (etapa "Guardar o cache da coleta"), e não só no fim do job: quando o job era cancelado
+      # no meio da montagem de MG, o progresso do dia se perdia e a coleta seguinte relia tudo do mesmo ponto.
       - name: Cache dos downloads e das consultas de CNPJ
         uses: actions/cache@v4
         with:
@@ -182,6 +189,9 @@ jobs:
       - name: Coletar dados oficiais
         id: coleta
         continue-on-error: true
+        # Limite próprio: se a coleta passar disso, o site sai com os dados do Brasil já publicados (etapa abaixo) e o
+        # resto do job (cache, Minas Nossa, outros sites) continua. Sem limite, ela comia o tempo do job inteiro.
+        timeout-minutes: 110
         working-directory: etl
         env:
           # Chave da API de dados do Portal da Transparência (cadastro grátis em
@@ -204,6 +214,7 @@ jobs:
         id: conferencia
         if: steps.coleta.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 10
         working-directory: etl
         env:
           IGNORAR_QUEDA: ${{ inputs.ignorar_queda && '--ignorar-queda' || '' }}
@@ -282,6 +293,16 @@ jobs:
           name: falhas-fontes
           path: falhas-fontes.json
           retention-days: 7
+      # Guarda já o progresso da coleta (o mesmo cache é salvo de novo no fim do job, com os links das notas). Se o job
+      # for cancelado depois daqui, a próxima coleta continua de onde esta parou.
+      - name: Guardar o cache da coleta
+        if: always() && steps.coleta.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/cache/save@v4
+        with:
+          path: etl/.cache
+          key: dados-${{ github.run_id }}-coleta
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -305,10 +326,20 @@ jobs:
         run: |
           set -o pipefail
           python -m mg_etl.build --nacional ../../site/public/data --saida ../../site/public-mg/data --cache .cache 2>&1 | tee coleta-mg.log
+      # Mesmo motivo do cache da coleta do Brasil: guarda já a leitura aos poucos do PNCP e do SALIC.
+      - name: "Minas Nossa: guardar o cache"
+        if: always() && steps.mg.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/cache/save@v4
+        with:
+          path: mg/etl/.cache
+          key: mg-tse-${{ github.run_id }}-mg
       - name: "Minas Nossa: conferir os dados"
         id: mg_conf
         if: steps.mg.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 10
         working-directory: mg/etl
         env:
           PYTHONPATH: ../../etl
@@ -336,6 +367,7 @@ jobs:
       # Chromium sem tela para desenhar a imagem de prévia de cada político (scripts/cartoes.mjs). Se falhar, as páginas
       # saem sem imagem e o site é publicado do mesmo jeito.
       - run: npm ci && (bash scripts/instalar-chromium.sh || echo "::warning title=Cartões de prévia::Chromium não instalou") && npm run build && npm run paginas
+        timeout-minutes: 15
         working-directory: site
       - name: "Minas Nossa: montar o site em /mg/"
         if: steps.mg_dados.outputs.ok == '1'
@@ -410,6 +442,7 @@ jobs:
           retention-days: 7
       - name: Conferir links das notas
         continue-on-error: true
+        timeout-minutes: 10
         run: python etl/conferir_links.py site/public/data etl/.cache | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Resumo do Minas Nossa
         if: always()
