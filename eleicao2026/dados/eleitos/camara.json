@@ -406,7 +406,6 @@
 "leg": [
 57
 ],
-"em_exercicio": true,
 "nome_civil": "JOSÉ NOBRE GUIMARÃES",
 "nascimento": "1957-02-13"
 },
@@ -3291,6 +3290,7 @@
 "leg": [
 57
 ],
+"em_exercicio": true,
 "nome_civil": "JOSÉ MARCELO DO NASCIMENTO NILO",
 "nascimento": "1955-04-26"
 },
@@ -3334,7 +3334,7 @@
 "id": "204566",
 "nome": "Marreca Filho",
 "uf": "MA",
-"partido": "PRD",
+"partido": "PODE",
 "leg": [
 57
 ],
@@ -3374,7 +3374,6 @@
 "leg": [
 57
 ],
-"em_exercicio": true,
 "nome_civil": "ALEX MARCO SANTANA SOUSA",
 "nascimento": "1972-06-22"
 },
@@ -5954,6 +5953,7 @@
 "leg": [
 57
 ],
+"em_exercicio": true,
 "nome_civil": "ITAMAR PAIM PRUCH",
 "nascimento": "1977-04-05"
 },
@@ -6423,6 +6423,7 @@
 "leg": [
 57
 ],
+"em_exercicio": true,
 "nome_civil": "RONDINELLE PEREIRA DE FREITAS",
 "nascimento": "1983-03-07"
 },
@@ -7186,6 +7187,7 @@
 "leg": [
 57
 ],
+"em_exercicio": true,
 "nome_civil": "INÁCIO FRANCISCO DE ASSIS NUNES ARRUDA",
 "nascimento": "1957-05-05"
 },
@@ -7264,11 +7266,10 @@
 "id": "74383",
 "nome": "Giacobo",
 "uf": "PR",
-"partido": "PSD",
+"partido": "PL",
 "leg": [
 57
 ],
-"em_exercicio": true,
 "nome_civil": "FERNANDO LÚCIO GIACOBO",
 "nascimento": "1970-12-17"
 },
@@ -7316,7 +7317,6 @@
 "leg": [
 57
 ],
-"em_exercicio": true,
 "nome_civil": "EUNÍCIO LOPES DE OLIVEIRA",
 "nascimento": "1952-09-30"
 },
