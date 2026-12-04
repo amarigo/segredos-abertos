@@ -41,7 +41,7 @@ import fakegov_tse  # noqa: E402
 PARTIDOS_DEP = ["PL", "PL", "NOVO", "PT", "PT", "PSOL", "MDB", "PSD"]
 PARTIDOS_SEN = ["PL", "PT", "MDB", "PSD", "NOVO"]
 DIREITA = {"PL", "NOVO"}
-MODOS = {"500", "429", "404", "405", "timeout", "parado", "conexao", "html", "vazio", "truncado", "lixo"}
+MODOS = {"500", "429", "404", "405", "timeout", "parado", "conexao", "inalcancavel", "html", "vazio", "truncado", "lixo"}
 
 
 def _csv(cab: list[str], linhas: list[list]) -> str:
@@ -337,6 +337,10 @@ class FakeGov:
             raise requests.Timeout(f"caos: tempo esgotado em {url}")
         if modo == "parado":  # o site nem aceita a conexão (servidor fora do ar)
             raise requests.ConnectTimeout(f"caos: {url} não aceitou a conexão")
+        if modo == "inalcancavel":  # rede inalcançável (ALMG em 03/12/2026): urllib3 NewConnectionError, não ConnectTimeout
+            import urllib3
+            causa = urllib3.exceptions.NewConnectionError(None, "Failed to establish a new connection: [Errno 101] Network is unreachable")
+            raise requests.ConnectionError(urllib3.exceptions.MaxRetryError(None, url, causa))
         if modo == "conexao":
             raise requests.ConnectionError(f"caos: conexão recusada em {url}")
         if modo in ("500", "429", "404"):
