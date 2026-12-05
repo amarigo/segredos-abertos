@@ -18,6 +18,7 @@ from typing import Any, Iterable, Iterator
 from urllib.parse import urlsplit
 
 import requests
+import urllib3
 
 log = logging.getLogger("sa_etl")
 
@@ -67,6 +68,26 @@ def reiniciar_quedas() -> None:
     PARADAS.clear()
 
 
+def _nao_conectou(e: requests.RequestException) -> bool:
+    """O pedido nem chegou ao site: tempo esgotado para conectar, rede inalcançável, conexão recusada ou nome que não
+    resolve. Em 03/12/2026 o site da ALMG respondia "Network is unreachable" (urllib3 NewConnectionError, não
+    ConnectTimeout): cada foto de deputado custava 2 minutos e a montagem de MG estourou os 65 minutos dela."""
+    if isinstance(e, requests.ConnectTimeout):
+        return True
+    vistos: set[int] = set()
+    pilha: list[object] = [e]
+    while pilha:
+        x = pilha.pop()
+        if x is None or id(x) in vistos:
+            continue
+        vistos.add(id(x))
+        if isinstance(x, (urllib3.exceptions.NewConnectionError, urllib3.exceptions.ConnectTimeoutError)):
+            return True
+        pilha.extend([getattr(x, "reason", None), getattr(x, "__cause__", None), getattr(x, "__context__", None)])
+        pilha.extend(a for a in getattr(x, "args", ()) if isinstance(a, BaseException))
+    return False
+
+
 class _Sessao(requests.Session):
     def request(self, method, url, *args, **kw):
         site = urlsplit(url).hostname or ""
@@ -78,7 +99,9 @@ class _Sessao(requests.Session):
         esperar_vez(site)
         try:
             r = super().request(method, url, *args, **kw)
-        except requests.ConnectTimeout:
+        except requests.ConnectionError as e:
+            if not _nao_conectou(e):
+                raise
             _quedas[site] = _quedas.get(site, 0) + 1
             if _quedas[site] >= QUEDAS_PARA_DESISTIR and site not in FORA_DO_AR:
                 FORA_DO_AR.add(site)
