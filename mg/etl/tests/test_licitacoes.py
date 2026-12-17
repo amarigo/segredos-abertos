@@ -159,3 +159,58 @@ def test_numero_de_11_digitos_colado_num_ponto_some_antes_de_gravar(estado, tmp_
     r = Resultado()
     conferir_licitacoes(saida, r)
     assert r.erros == []
+
+
+def _pncp_com_paginas(monkeypatch, total_paginas):
+    """PNCP simulado em que a modalidade 8 (dispensa) tem `total_paginas` páginas; as outras, nenhuma."""
+    pedidos = []
+
+    def pagina(caminho, params):
+        pedidos.append(dict(params))
+        if params["codigoModalidadeContratacao"] != 8:
+            return {"data": [], "paginasRestantes": 0}
+        p = params["pagina"]
+        linhas = [{"numeroControlePNCP": f"{params['dataFinal']}-{p}-{i}"} for i in range(50)]
+        return {"data": linhas, "paginasRestantes": total_paginas - p}
+
+    monkeypatch.setattr(pncp, "_pagina", pagina)
+    return pedidos
+
+
+def test_modalidade_maior_que_uma_execucao_continua_de_onde_parou(tmp_path, monkeypatch):
+    """Causa raiz de 12/2026: os meses de 01 a 09 do estado nunca terminavam, porque cada execução começava da página
+    1 e perdia tudo quando o tempo acabava. Agora a execução seguinte continua da página onde a anterior parou."""
+    relogio = iter(range(0, 10**7, 10))
+    monkeypatch.setattr(pncp, "_agora", lambda: next(relogio))
+    pedidos = _pncp_com_paginas(monkeypatch, 30)
+    faixa = ("20260901", "20260930")
+    for execucao in range(1, 20):
+        ler = pncp.Leitor(tmp_path, minutos=1, hoje=HOJE)  # 60 s: uns 5 pedidos por execução
+        ls = ler.compras("mg-estado", {"uf": "MG"}, "202609", faixa, 30, lambda x: True)
+        if ls is not None:
+            break
+    else:
+        pytest.fail("a leitura do mês nunca terminou")
+    assert len(ls) == 30 * 50
+    paginas_da_8 = [p["pagina"] for p in pedidos if p["codigoModalidadeContratacao"] == 8]
+    assert sorted(paginas_da_8) == list(range(1, 31)), "cada página é pedida uma vez só"
+    assert not list(tmp_path.glob("pncp/parcial-*")), "a leitura parcial some quando o mês termina"
+
+
+def test_mes_atual_parcial_termina_a_faixa_comecada_e_vale_desde_o_inicio(tmp_path, monkeypatch):
+    relogio = iter(range(0, 10**7, 10))
+    monkeypatch.setattr(pncp, "_agora", lambda: next(relogio))
+    pedidos = _pncp_com_paginas(monkeypatch, 8)
+    ler = pncp.Leitor(tmp_path, minutos=2, hoje=HOJE)  # 12 pedidos: as 7 modalidades vazias e 5 páginas da 8
+    assert ler.compras("mg-estado", {"uf": "MG"}, "202611", ("20261101", "20261108"), 3) is None
+    amanha = HOJE + dt.timedelta(days=1)
+    for _ in range(5):
+        ler = pncp.Leitor(tmp_path, minutos=2, hoje=amanha)
+        ls = ler.compras("mg-estado", {"uf": "MG"}, "202611", ("20261101", "20261109"), 3)
+        if ls is not None:
+            break
+    assert ls is not None and len(ls) == 8 * 50
+    assert {p["dataFinal"] for p in pedidos if p["codigoModalidadeContratacao"] == 8} == {"20261108"}, \
+        "termina a faixa já começada, sem misturar"
+    st = pncp._ler_gz(tmp_path / "pncp" / f"compras-mg-estado-202611-m08-v{pncp.VERSAO}.json.gz")
+    assert st["lido_em"] == HOJE.isoformat(), "vale desde o dia em que começou: o mês é lido de novo quando vencer"
