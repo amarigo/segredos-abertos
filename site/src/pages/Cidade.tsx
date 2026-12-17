@@ -4,6 +4,8 @@ import { DinheiroCidade } from "./CidadeDinheiro";
 import { LicitacoesLugar } from "./Licitacoes";
 import { Explain, Loading, useData } from "../components/ui";
 import { AvisosFim } from "../components/Selo";
+import { normal, useRep, type RepIndice } from "../components/BuscaCidade";
+import { TransparenciaCidadeSecao } from "../components/Transparencia";
 import {
   corPartido, linkSeguro, numero, partidoComHoje, type Candidato, type Cidade, type EleicaoGeral, type Legislatura, type MandatoPrefeito,
 } from "../data";
@@ -14,6 +16,8 @@ export default function CidadePage() {
   const { id = "" } = useParams();
   const { data: c, error } = useData<Cidade>(/^[a-z0-9-]+$/.test(id) ? `cidades/${id}.json` : null);
   const [foco, setFoco] = useState("");
+  const { data: idx } = useRep<RepIndice>(c ? "indice.json" : null);
+  const ue = idx && c ? idx.municipios.find(([, n, uf]) => uf === c.uf && normal(n) === normal(c.nome))?.[0] : undefined;
   const [params, setParams] = useSearchParams();
   const aba = params.get("aba") === "dinheiro" ? "dinheiro" : params.get("aba") === "licitacoes" ? "licitacoes" : "politica";
   const partidos = useMemo(() => {
@@ -83,6 +87,8 @@ export default function CidadePage() {
         <h2>Em resumo</h2>
         <Resumo c={c} />
       </section>
+
+      {ue && <TransparenciaCidadeSecao ue={ue} nome={c.nome} />}
 
       {partidos.length > 1 && (
         <section className="cidade-foco">

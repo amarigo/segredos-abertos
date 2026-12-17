@@ -30,6 +30,7 @@ from sa_etl.cnpj import cnpj_matriz
 import fakegov_financas  # noqa: E402  (mesma pasta dos testes)
 import fakegov_gabinetes  # noqa: E402
 import fakegov_noticias  # noqa: E402
+import fakegov_pntp  # noqa: E402
 import fakegov_representantes  # noqa: E402
 import fakegov_tramitacao  # noqa: E402
 import fakegov_transferegov  # noqa: E402
@@ -122,6 +123,7 @@ class FakeGov:
                            "siglaUf": ["SP", "MG", "RJ", "BA"][i % 4], "urlFoto": f"https://www.camara.leg.br/fotos/{1000 + i}.jpg"}
                           for i in range(n_dep)]
         self.transferegov = fakegov_transferegov.Transferegov(self.anos, self.deputados)  # emendas Pix
+        self.pntp = fakegov_pntp.FakePNTP()  # nota de transparência dos portais (Atricon)
         self.senadores = [{"cod": 5000 + i, "nome": f"Senador Ficticio {i:02d}", "partido": PARTIDOS_SEN[i % len(PARTIDOS_SEN)],
                            "uf": ["SP", "MG", "RJ"][i % 3]} for i in range(n_sen)]
         # Quem passou pela legislatura e não está no cargo hoje (suplente que devolveu a vaga): some da lista atual,
@@ -315,6 +317,11 @@ class FakeGov:
                     f[3] -= 1
                 return self._falha(modo, full)
         h = kw.get("headers") or {}
+        if "atricon.org.br" in url:
+            q = {**{k: v[0] for k, v in parse_qs(urlparse(url).query).items()}, **{k: str(v) for k, v in (params or {}).items()}}
+            r = self.pntp.responder(method, url, q, h, self._resp)
+            if r is not None:
+                return r
         if "api.portaldatransparencia.gov.br" in url and h.get("chave-api-dados") != self.api_chave:
             return self._resp(401, b'{"Erro":"chave"}', full)
         if "/renuncias/" in url and (self.renuncia_so_navegador and "Mozilla" not in h.get("User-Agent", "")

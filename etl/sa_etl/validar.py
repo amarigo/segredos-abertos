@@ -278,6 +278,7 @@ def validar(saida: Path, minimos: dict | None = None, anterior: dict | None = No
     _conferir_historico(saida, r)
     _conferir_patrimonio(saida, r)
     _conferir_representantes(saida, r)
+    _conferir_transparencia(saida, r)
 
     # ---------------- punições oficiais (CEIS, CNEP, CEAF, TCU)
     _conferir_sancoes(saida, pols, r)
@@ -703,6 +704,82 @@ def _conferir_sancoes(saida: Path, pols: list[dict], r: Resultado) -> None:
         if p.get("casa") != "camara":
             r.erro(f"Punições oficiais: {p.get('id')} ligado sem CPF da fonte oficial (só deputados federais têm CPF na API)")
         regs(p.get("registros") or [], f"parlamentar {p.get('id')}")
+
+
+def _conferir_transparencia(saida: Path, r: Resultado) -> None:
+    """Nota de transparência (PNTP): nota de 0 a 100 dentro da faixa do nível, nota "conferida" só quando o tribunal
+    conferiu, link da fonte em cada ciclo, e cada arquivo de cidade ligado a uma cidade do Quem me representa."""
+    from .transparencia import NIVEIS
+    pasta = saida / "representantes" / "t"
+    if not pasta.exists():
+        if (saida / "representantes" / "indice.json").exists():
+            r.alerta("Sem a nota de transparência dos portais (representantes/t)")
+        return
+    idx = _ler(saida / "representantes" / "indice.json", r) or {}
+    ues = {m[0] for m in idx.get("municipios") or [] if isinstance(m, list) and len(m) == 3}
+    erros = 0
+
+    def orgao(o: dict | None, onde: str) -> None:
+        nonlocal erros
+        if o is None:
+            return
+        ind, nivel = o.get("indice"), o.get("nivel")
+        faixa = NIVEIS.get(nivel)
+        if not isinstance(ind, (int, float)) or not 0 <= ind <= 100:
+            r.erro(f"Transparência, {onde}: nota fora de 0 a 100 ({ind!r})")
+            erros += 1
+        elif faixa is None:
+            r.erro(f"Transparência, {onde}: nível desconhecido ({nivel!r})")
+            erros += 1
+        elif not faixa[0] - 0.5 <= ind <= faixa[1] + 0.5:
+            r.erro(f"Transparência, {onde}: nota {ind} fora da faixa do nível {nivel} ({faixa[0]} a {faixa[1]})")
+            erros += 1
+        if o.get("conferida") != (o.get("fase") in ("validacao", "revisao")):
+            r.erro(f"Transparência, {onde}: nota marcada como conferida sem o tribunal ter conferido")
+            erros += 1
+        if o.get("site") and not str(o["site"]).startswith(("http://", "https://")):
+            r.erro(f"Transparência, {onde}: link do portal inválido")
+        if re.search(r"[√¬]", str(o.get("nome") or "") + str(nivel or "")):
+            r.erro(f"Transparência, {onde}: acento estragado da fonte não foi consertado ({o.get('nome')!r})")
+
+    def ciclos(d: dict, onde: str) -> list[dict]:
+        cs = d.get("ciclos") or []
+        anos = [c.get("ano") for c in cs]
+        if anos != sorted(set(anos), reverse=True):
+            r.erro(f"Transparência, {onde}: ciclos repetidos ou fora de ordem ({anos})")
+        for c in cs:
+            if not str(c.get("arquivo") or "").startswith("https://"):
+                r.erro(f"Transparência, {onde} {c.get('ano')}: sem o link do arquivo oficial")
+        return cs
+
+    n = 0
+    for f in sorted(pasta.glob("*.json")):
+        if f.name == "resumo.json":
+            continue
+        d = _ler(f, r) or {}
+        if f.stem not in ues:
+            r.erro(f"Transparência: arquivo de cidade que não está no Quem me representa ({f.name})")
+        for c in ciclos(d, d.get("nome") or f.stem):
+            for t in ("prefeitura", "camara"):
+                orgao(c.get(t), f"{d.get('nome')} {c.get('ano')} {t}")
+        n += 1
+        if erros > 30:
+            r.erro("Transparência: erros demais; o resto não foi conferido")
+            return
+    for f in sorted((pasta / "uf").glob("*.json")):
+        d = _ler(f, r) or {}
+        for c in ciclos(d, f.stem):
+            for o in c.get("orgaos") or []:
+                orgao(o, f"{f.stem} {c.get('ano')} {o.get('nome')}")
+    res = _ler(pasta / "resumo.json", r) or {}
+    for c in res.get("ciclos") or []:
+        if c.get("n_sem_cidade", 0) > max(10, 0.02 * (c.get("prefeituras", 0) + c.get("camaras", 0))):
+            r.erro(f"Transparência {c.get('ano')}: {c['n_sem_cidade']} prefeituras e câmaras sem cidade no TSE "
+                   f"(exemplos: {', '.join(c.get('sem_cidade', [])[:5])})")
+        elif c.get("n_sem_cidade"):
+            r.alerta(f"Transparência {c.get('ano')}: {c['n_sem_cidade']} órgãos sem cidade no TSE: {', '.join(c.get('sem_cidade', [])[:10])}")
+    if ues and n < 0.5 * len(ues) and len(ues) > 100:
+        r.erro(f"Transparência: só {n} cidades com nota, de {len(ues)}")
 
 
 def _conferir_representantes(saida: Path, r: Resultado) -> None:

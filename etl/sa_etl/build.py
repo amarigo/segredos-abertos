@@ -12,7 +12,7 @@ import logging
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import (agenda, campanha, autorias, gabinetes, historico, patrimonio, recursos_recebidos, representantes, sancoes, tramitacao, transferegov, tribunais, camara, cnpj, emendas, financas, ideologia, incentivos, links_notas, pagamentos, passagens, recursos,
+from . import (agenda, campanha, autorias, gabinetes, historico, patrimonio, recursos_recebidos, representantes, sancoes, tramitacao, transferegov, transparencia, tribunais, camara, cnpj, emendas, financas, ideologia, incentivos, links_notas, pagamentos, passagens, recursos,
                renuncias, senado, temas)
 from .categorias import GRUPOS, tema_de
 from . import medias as medias_casa
@@ -877,6 +877,7 @@ def executar(anos: list[int], cache: Path, saida: Path, max_empresas: int = 1500
         coletar_sancoes(saida, cache, minutos_sancoes)
     if com_representantes:  # depois de montar(): usa os deputados federais e senadores já gravados em politicos.json
         coletar_representantes(saida, cache)
+        coletar_transparencia(saida, cache)  # depois: usa a lista de cidades do Quem me representa
     if com_financas:  # depois de tudo: usa as emendas e a verba de gabinete já gravadas
         coletar_financas(saida, cache)
     if com_historico:  # depois de coletar(): reaproveita os arquivos da cota que ela baixou
@@ -927,6 +928,18 @@ def coletar_representantes(saida: Path, cache: Path) -> None:
     except Exception:  # noqa: BLE001
         log.exception("Quem me representa: erro; a página não foi atualizada")
         util.avisar("Quem me representa: a coleta dos eleitos no TSE falhou; a página ficou de fora desta atualização")
+
+
+def coletar_transparencia(saida: Path, cache: Path) -> None:
+    """Nota de transparência dos portais (PNTP, Atricon e Tribunais de Contas). Se falhar, o resto do site segue."""
+    if not (saida / "representantes" / "indice.json").exists():
+        return  # sem a lista de cidades (Quem me representa falhou), não há onde ligar as notas
+    try:
+        transparencia.coletar(saida, cache)
+    except Exception as e:  # noqa: BLE001
+        log.exception("Nota de transparência (PNTP): erro; as notas ficaram de fora")
+        util.MOTIVOS_FALHA["PNTP"] = f"{type(e).__name__}: {e}"[:300]
+        util.avisar("Nota de transparência dos portais (PNTP): a coleta falhou; as notas ficaram de fora desta atualização")
 
 
 def coletar_gabinetes(saida: Path, cache: Path, anos: list[int]) -> None:
