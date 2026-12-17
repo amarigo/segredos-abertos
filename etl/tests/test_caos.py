@@ -305,6 +305,30 @@ def test_camara_parada_nao_trava_a_coleta(coleta):
     assert boa.exists()
 
 
+def test_rede_inalcancavel_tambem_tira_o_site_da_coleta(coleta):
+    """Em 03/12/2026 a ALMG respondia "Network is unreachable" (NewConnectionError), que não contava como site
+    parado: cada foto de deputado custava 2 minutos e a montagem de MG estourou o tempo dela. Agora conta."""
+    gov = coleta.usar(FakeGov())
+    coleta.rodar()
+    gov.falhar("dadosabertos.camara.leg.br", "inalcancavel")
+    antes = len(gov.chamadas)
+    try:
+        coleta.rodar()
+    except Exception:  # noqa: BLE001
+        pass
+    na_camara = [c for c in gov.chamadas[antes:] if "dadosabertos.camara.leg.br" in c]
+    assert len(na_camara) <= 3, na_camara
+    assert "dadosabertos.camara.leg.br" in util.FORA_DO_AR
+
+
+def test_conexao_cortada_no_meio_nao_tira_o_site(coleta):
+    """Só desiste quando nem conecta: conexão que cai no meio da resposta ganha nova tentativa, como antes."""
+    gov = coleta.usar(FakeGov())
+    gov.falhar(SENADO_VOT, "conexao", vezes=util.QUEDAS_PARA_DESISTIR)
+    coleta.rodar()
+    assert "legis.senado.leg.br" not in util.FORA_DO_AR
+
+
 def test_site_parado_volta_a_ser_tentado_na_coleta_seguinte(coleta):
     gov = coleta.usar(FakeGov())
     gov.falhar(SENADO_VOT, "parado", vezes=util.QUEDAS_PARA_DESISTIR)
