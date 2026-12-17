@@ -200,10 +200,22 @@ class Leitor:
             return True
         return (self.hoje - dt.date.fromisoformat(st["lido_em"])).days >= validade
 
-    def _todas(self, caminho: str, params: dict, filtro=None, enxugar=enxugar_compra) -> list[dict]:
-        linhas, pag = [], 1
+    def _todas(self, caminho: str, params: dict, filtro=None, enxugar=enxugar_compra,
+               parcial: Path | None = None) -> list[dict]:
+        """Todas as páginas de uma consulta. Com `parcial`, o tempo que acaba no meio não joga fora as páginas já
+        lidas: elas ficam nesse arquivo e a execução seguinte continua da página onde parou (veja `compras`)."""
+        linhas, pag, iniciado = [], 1, self.hoje.isoformat()
+        if parcial is not None:
+            st = _ler_gz(parcial)
+            if st and st.get("params") == params:
+                linhas, pag, iniciado = st["linhas"], st["pagina"], st.get("iniciado_em") or iniciado
         while True:
-            self._tempo()
+            try:
+                self._tempo()
+            except SemTempo:
+                if parcial is not None and (linhas or pag > 1):
+                    _gravar_gz(parcial, {"params": params, "linhas": linhas, "pagina": pag, "iniciado_em": iniciado})
+                raise
             d = _pagina(caminho, {**params, "pagina": pag, "tamanhoPagina": TAMANHO})
             self.paginas += 1
             linhas += [enxugar(x) for x in d["data"] if filtro is None or filtro(x)]
@@ -221,11 +233,22 @@ class Leitor:
             f = self.cache / f"compras-{escopo}-{rotulo}-m{mod:02d}-v{VERSAO}.json.gz"
             st = _ler_gz(f)
             if not (self.sem_tempo or self.fora) and self._vencido(st, validade):
+                # Um mês do estado pode ter mais páginas numa modalidade do que cabem numa execução. Antes, cada
+                # execução começava da página 1 e perdia tudo ao acabar o tempo: os meses de 01 a 09/2026 do estado
+                # ficaram parados (12/2026). Agora a leitura continua de onde parou (arquivo `parcial-`).
+                parcial = self.cache / f"parcial-{escopo}-{rotulo}-m{mod:02d}-v{VERSAO}.json.gz"
+                pedido = {**params, "dataInicial": faixa[0], "dataFinal": faixa[1], "codigoModalidadeContratacao": mod}
+                antes = _ler_gz(parcial)
+                if antes and antes.get("params", {}).get("dataInicial") == faixa[0] and antes["params"] != pedido:
+                    # mês de hoje: o fim da faixa andou desde a leitura parcial. Termina a faixa já começada; como
+                    # vale desde o dia em que começou, o mês é lido de novo quando vencer.
+                    pedido = antes["params"]
                 try:
-                    linhas = self._todas("contratacoes/publicacao", {**params, "dataInicial": faixa[0], "dataFinal": faixa[1],
-                                                                      "codigoModalidadeContratacao": mod}, filtro)
-                    st = {"linhas": linhas, "lido_em": self.hoje.isoformat()}
+                    linhas = self._todas("contratacoes/publicacao", pedido, filtro, parcial=parcial)
+                    inicio = (antes or {}).get("iniciado_em") if antes and antes.get("params") == pedido else None
+                    st = {"linhas": linhas, "lido_em": inicio or self.hoje.isoformat()}
                     _gravar_gz(f, st)
+                    parcial.unlink(missing_ok=True)
                     self.falhas = 0
                 except SemTempo:
                     pass

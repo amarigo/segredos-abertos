@@ -210,16 +210,6 @@
 "fim_mandato": "2027-01-31"
 },
 {
-"id": "5016",
-"nome": "Wellington Dias",
-"nome_civil": "José Wellington Barroso de Araujo Dias",
-"uf": "PI",
-"partido": "PT",
-"nascimento": "1962-03-05",
-"participacao": "Titular",
-"fim_mandato": "2031-01-31"
-},
-{
 "id": "5070",
 "nome": "Wilder Morais",
 "nome_civil": "Wilder Pedro de Morais",
@@ -450,6 +440,16 @@
 "fim_mandato": "2027-01-31"
 },
 {
+"id": "5900",
+"nome": "Gil Paraibano",
+"nome_civil": "Gil Marques de Medeiros",
+"uf": "PI",
+"partido": "PP",
+"nascimento": "1947-08-10",
+"participacao": "2º Suplente",
+"fim_mandato": "2027-01-31"
+},
+{
 "id": "5906",
 "nome": "Dra. Eudócia",
 "nome_civil": "Eudocia Maria Holanda de Araujo Caldas",
@@ -550,13 +550,13 @@
 "fim_mandato": "2027-01-31"
 },
 {
-"id": "5974",
-"nome": "Sargento Reginauro",
-"nome_civil": "Reginauro Sousa Nascimento",
+"id": "5976",
+"nome": "Eduardo Girão",
+"nome_civil": "Luis Eduardo Grangeiro Girão",
 "uf": "CE",
-"partido": "PSDB",
-"nascimento": "1973-04-02",
-"participacao": "1º Suplente",
+"partido": "NOVO",
+"nascimento": "1972-09-25",
+"participacao": "Titular",
 "fim_mandato": "2027-01-31"
 },
 {
@@ -770,22 +770,22 @@
 "fim_mandato": "2031-01-31"
 },
 {
+"id": "6369",
+"nome": "Jussara Lima",
+"nome_civil": "Antônia Jussara Gomes Alves Sousa Lima",
+"uf": "PI",
+"partido": "PSD",
+"nascimento": "1960-12-05",
+"participacao": "1º Suplente",
+"fim_mandato": "2031-01-31"
+},
+{
 "id": "70",
 "nome": "Renan Calheiros",
 "nome_civil": "José Renan Vasconcelos Calheiros",
 "uf": "AL",
 "partido": "MDB",
 "nascimento": "1955-09-16",
-"participacao": "Titular",
-"fim_mandato": "2027-01-31"
-},
-{
-"id": "739",
-"nome": "Ciro Nogueira",
-"nome_civil": "Ciro Nogueira Lima Filho",
-"uf": "PI",
-"partido": "PP",
-"nascimento": "1968-11-21",
 "participacao": "Titular",
 "fim_mandato": "2027-01-31"
 },

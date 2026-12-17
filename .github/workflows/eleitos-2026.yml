@@ -2,9 +2,14 @@
 # e guarda em eleicao2026/dados/eleitos/ no próprio branch. O site lê dali todo dia (job "publicar" de dados-e-site.yml).
 # Roda quando o coletor muda (PR) e à mão (Actions > Eleitos 2026 > Run workflow), por exemplo depois de uma decisão
 # da Justiça Eleitoral que mude um resultado, ou em fevereiro de 2027, para ligar os novos deputados às suas páginas.
+# Também roda sozinho todo dia (9h de Brasília): de 24/11 a 17/12/2026 a página ficou sem números porque a conferência
+# só era refeita à mão, e o TSE já tinha corrigido o arquivo de candidatos (AP e RJ) e reprocessava Pernambuco. Só grava
+# no branch quando algo mudou.
 name: Eleitos 2026
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 12 * * *"
   pull_request:
     paths: [eleicao2026/etl/el_etl/eleitos.py, .github/workflows/eleitos-2026.yml]
 permissions:
