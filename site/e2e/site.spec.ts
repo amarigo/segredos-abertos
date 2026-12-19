@@ -607,6 +607,35 @@ test.describe("quem me representa", () => {
     expect(erros).toEqual([]);
   });
 
+  test("nota de transparência da prefeitura e da câmara, marcando a que o tribunal não conferiu", async ({ page }) => {
+    const erros = vigiar(page);
+    const t = rep("t/71072.json");
+    const c = t.ciclos[0];
+    await page.goto("./#/quem/71072");
+    const sec = page.getByTestId("transparencia-cidade");
+    await expect(sec.getByRole("heading", { level: 2 })).toHaveText(`Transparência da prefeitura e da Câmara de ${t.nome}`);
+    const [pref, cam] = [sec.getByTestId("nota-transparencia").nth(0), sec.getByTestId("nota-transparencia").nth(1)];
+    await expect(pref).toContainText(c.prefeitura.indice.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+    await expect(pref).toContainText(c.prefeitura.nivel);
+    await expect(pref).toContainText("Conferida pelo Tribunal de Contas");
+    expect(c.camara.conferida).toBe(false);
+    await expect(cam).toContainText("Só autoavaliação, não conferida");
+    await expect(cam).toContainText("O Tribunal de Contas não conferiu");
+    await expect(sec.getByRole("link", { name: `base do ciclo ${c.ano}` })).toHaveAttribute("href", c.arquivo);
+    await sec.getByText("Notas dos anos anteriores").click();
+    await expect(sec.locator("tbody tr")).toHaveCount(t.ciclos.length);
+    // os órgãos do estado ficam recolhidos na parte do governo
+    await page.goto("./#/quem/41238");
+    const est = page.getByTestId("transparencia-estado");
+    await est.getByText(/Nota de transparência dos órgãos de/).click();
+    for (const o of rep("t/uf/MG.json").ciclos[0].orgaos) await expect(est).toContainText(o.nome);
+    // cidade sem nenhuma nota: a seção não aparece
+    await page.goto("./#/quem/40000");
+    await expect(page.locator("main")).toContainText(rep("m/40000.json").prefeito.nome);
+    await expect(page.getByTestId("transparencia-cidade")).toHaveCount(0);
+    expect(erros).toEqual([]);
+  });
+
   test("eleição suplementar, menos eleitos que cadeiras e Brasília", async ({ page }) => {
     const erros = vigiar(page);
     await page.goto("./#/quem/40000");

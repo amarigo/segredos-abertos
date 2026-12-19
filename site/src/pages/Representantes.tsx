@@ -4,6 +4,7 @@ import { Explain, Loading, OndeVer, useData } from "../components/ui";
 import { FotoPolitico } from "../components/Foto";
 import { corPartido, dataBR, linkSeguro, numero, reais, reaisCurto, type CidadeResumo } from "../data";
 import { MG } from "../recorte";
+import { TransparenciaCidadeSecao, TransparenciaEstado } from "../components/Transparencia";
 import { BuscaCidade, cidadeGuardada, guardar, normal, useRep, type AvisoTSE, type Eleito, type Parlamentar, type RepCidade, type RepEstado, type RepIndice } from "../components/BuscaCidade";
 
 /* Quem me representa: a pessoa digita a cidade e vê todos os cargos eleitos por quem vota ali, do vereador ao
@@ -71,6 +72,7 @@ function PaginaCidade({ ue }: { ue: string }) {
       </section>
 
       {!df && cid && <SecaoCidade c={cid} mgCidade={mgCidade ? mgCidade.id : ""} el={el} />}
+      {!df && cid && <TransparenciaCidadeSecao ue={cid.ue} nome={nome} />}
 
       <section id="rep-estado">
         <h2>{df ? "Governo do Distrito Federal" : `Governo de ${est.nome}`}</h2>
@@ -82,6 +84,7 @@ function PaginaCidade({ ue }: { ue: string }) {
             {est.vice_governador && <CartaoEleito cargo="Vice-governador(a)" p={est.vice_governador} ano={est.eleicao} doTitular={est.governador} />}
           </div>
         ) : <div className="empty">O arquivo do TSE não trouxe o governador eleito em {est.eleicao} neste estado.</div>}
+        <TransparenciaEstado uf={est.uf} nome={est.nome} />
       </section>
 
       <section>
