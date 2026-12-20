@@ -10,10 +10,11 @@ name: Terras Raras
 #   2. publicar: pega a última cópia do site inteiro publicada pelo GitHub Pages (o pacote "github-pages" de uma
 #      execução que deu certo, guardado 7 dias), troca só terras-raras/index.html e publica de novo.
 # Nada do resto do site muda: dados, páginas e o Minas Nossa continuam exatamente como estavam no ar.
+# Também publica a página com senha dos Editais Two-Way (/editais/), a cada push que mexa em editais/.
 on:
   push:
     branches: [main]
-    paths: ["terras-raras/**", ".github/workflows/terras-raras.yml"]
+    paths: ["terras-raras/**", "editais/**", ".github/workflows/terras-raras.yml"]
   pull_request:
     paths: ["terras-raras/**", ".github/workflows/terras-raras.yml"]
   # Depois de cada "Dados e site" que deu certo no main: aquela execução pode ter montado a página com planilhas mais
@@ -93,7 +94,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: |
+            .github/scripts
+            editais
       - name: Última cópia publicada do site inteiro
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,6 +131,8 @@ jobs:
           fi
           cp novo/index.html dist/terras-raras/index.html
           echo "Página nova de Terras Raras no lugar da anterior; o resto do site fica igual ao publicado." >> "$GITHUB_STEP_SUMMARY"
+          # Editais Two-Way (/editais/): página já criptografada com senha (veja editais/README.md), só copiada.
+          mkdir -p dist/editais && cp editais/index.html dist/editais/index.html
       - if: steps.trocar.outputs.pular != 'true'
         uses: actions/configure-pages@v5
       - if: steps.trocar.outputs.pular != 'true'

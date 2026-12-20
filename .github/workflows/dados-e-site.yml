@@ -9,7 +9,7 @@ on:
     # Mudança só nas planilhas de Terras Raras não precisa da coleta inteira: terras-raras.yml confere e publica a
     # página sozinho, em poucos minutos, em fila própria. A coleta diária continua montando o tracker junto com o resto
     # do site; quando ela termina, terras-raras.yml roda de novo e corrige a página se a coleta usou planilhas velhas.
-    paths-ignore: ["terras-raras/**", ".github/workflows/terras-raras.yml"]
+    paths-ignore: ["terras-raras/**", "editais/**", ".github/workflows/terras-raras.yml"]
   pull_request:
   schedule:
     # Todo dia às 2h de Brasília (5h UTC; o cron do GitHub é sempre em UTC e Brasília não tem horário de verão desde
@@ -419,6 +419,9 @@ jobs:
       # Painel de status (/status/): página estática que lê a situação das coletas na API do GitHub Actions
       - name: Painel de status
         run: mkdir -p site/dist/status && cp status/index.html status/painel.js site/dist/status/
+      # Editais Two-Way (/editais/): página já criptografada com senha (veja editais/README.md), só copiada.
+      - name: Editais Two-Way
+        run: mkdir -p site/dist/editais && cp editais/index.html site/dist/editais/
       # Partes com continue-on-error não aparecem como falha na API do GitHub; o aviso deixa o motivo no painel de status
       - name: Avisos das partes que falharam
         if: always()
