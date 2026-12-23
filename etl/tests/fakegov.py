@@ -327,6 +327,10 @@ class FakeGov:
         if "/renuncias/" in url and (self.renuncia_so_navegador and "Mozilla" not in h.get("User-Agent", "")
                                      or "json" in h.get("Accept", "")):
             return self._resp(403, b"<Error>AccessDenied</Error>", full, "application/xml")
+        if "www.gov.br/" in url and "json" in h.get("Accept", ""):
+            # Portal gov.br (Plone): com "Accept: application/json" o pedido vai para a API do Plone, que não é pública
+            # (o que o GitHub Actions recebeu da Receita em 12/2026; o cache Varnish às vezes escondia o erro)
+            return self._resp(401, b'{"message": "Missing \'plone.restapi: Use REST API\' permission", "type": "Unauthorized"}', full)
         if fakegov_tse.CDN in url and method == "HEAD":  # o CDN do TSE diz a versão do arquivo sem mandar o arquivo
             ano = next((a for a in fakegov_tse.ANOS if f"_{a}.zip" in url), None)
             r = self._resp(200 if ano else 404, b"", full, "application/zip")
