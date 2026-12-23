@@ -67,6 +67,18 @@ MOTIVOS: dict[str, dict] = {
                    "mês, com o link. Assim o total do mês fica igual ao da página oficial.",
         "corrigido": True,
     },
+    "camara_sinal_liquido": {
+        "titulo": "Sinal do valor das notas trocado nos dados abertos da Câmara",
+        "explica": "Em 22/12/2026 a Câmara publicou de novo os arquivos da cota de todos os anos, desde 2008, com o valor "
+                   "líquido das despesas comuns negativo (documento de R$ 374,00, líquido de -R$ 374,00). Só as "
+                   "passagens do SIGEPA e da RPA e a complementação do auxílio-moradia ficaram positivas. A API de "
+                   "despesas já trazia o sinal trocado desde 15/11/2026. O valor do documento continua negativo só nas "
+                   "devoluções.",
+        "decisao": "O site usa o tamanho do valor líquido e o sinal do valor do documento. Assim cada nota fica como a "
+                   "página oficial do deputado soma, no formato antigo e no novo. As cópias guardadas dos arquivos e das "
+                   "somas do histórico foram refeitas.",
+        "corrigido": True,
+    },
     "camara_fora_do_mandato": {
         "titulo": "Notas de meses fora do mandato",
         "explica": "A página oficial de cada deputado só soma os meses em que ele estava no cargo neste mandato. Notas de "

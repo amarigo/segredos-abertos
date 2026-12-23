@@ -45,7 +45,7 @@ Ao usar a opção 2 ou 3, deixe escrito no código por que a API não serviu.
   (`.github/scripts/ultima-copia-publicada.sh`); o painel de status mostra o erro e uma nova coleta é disparada.
 - Terras Raras não espera a coleta: [`terras-raras.yml`](.github/workflows/terras-raras.yml) publica só essa página a
   cada push que mexa em `terras-raras/` (e "Dados e site" não roda para esses pushes). Tem fila própria, para não
-  cancelar a coleta que espera na fila, e roda de novo depois de cada "Dados e site" que deu certo, para pôr no ar a
+  cancelar a coleta que espera na fila, e roda de novo depois de cada "Dados e site" (com sucesso ou falha), para pôr no ar a
   página do main caso a coleta tenha montado uma mais velha.
 - Se uma fonte oficial falhar, a coleta usa a última cópia boa, mostra aviso com a data dela, guarda o motivo
   (`meta.json`, `motivos_falha`) e `tentar-de-novo.yml` tenta de novo (no máximo uma coleta a cada 2 horas) até tudo

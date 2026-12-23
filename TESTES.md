@@ -112,6 +112,15 @@ a listar as notas sem data. `verificar.liquido` usa o sinal só nas passagens RP
 arquivo anual) e `verificar.com_data` tira as notas sem data dos dois lados; com isso, 36 meses sorteados de 2013, 2016 e
 2024 bateram com o arquivo anual. Teste: `test_verificar::test_api_com_sinal_trocado_no_liquido_ainda_confere`.
 
+Os arquivos anuais da cota mudaram em 22/12/2026, todos os anos desde 2008: o líquido das despesas comuns veio com o
+sinal trocado, e o auxílio-moradia, antes negativo, veio positivo. `camara.valor_da_nota` usa o tamanho do líquido e o
+sinal do documento, que vale nos dois formatos (`test_etl::test_valor_da_nota_aceita_o_sinal_antigo_e_o_novo`); a cópia
+guardada dos arquivos e das somas do histórico leva a versão do formato (`camara.VERSAO_COTA`). A trava em produção é
+`validar._conferir_formato_cota`: mais de 5% de notas negativas fora de passagem, ou a diferença "sem nota" acima de 25%
+do total, barra a publicação (em 22/12 a diferença passou de R$ 43,6 milhões para R$ 805 milhões, e só uma regra da aba
+Campanha barrou, por acaso). Conferido com os arquivos de 23/12: 12 meses sorteados de 2024 e 2025 iguais à API e 3
+deputados com o total de 2024 igual à página oficial.
+
 | Seção | Número do site (fonte da coleta) | Conferido com |
 |---|---|---|
 | Cota | total do mês de cada deputado (arquivo anual) | API da Câmara, `/deputados/{id}/despesas` |

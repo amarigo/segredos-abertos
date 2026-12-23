@@ -197,3 +197,32 @@ def test_reeleicao_sem_o_campo_do_tse_usa_camara_e_senado(tmp_path):
     assert re['MG6000'] == 'S' and re['SP6001'] == 'N' and re['BA6000'] == 'N'
     assert re['MG3000'] == '' and re['MG7000'] == ''  # governador e estadual: sem fonte oficial, sem marca
     assert D['reeleitos'] == {'6': 1} and D['nao_voltam']['6'] == 1  # o deputado 3 está no cargo e não foi eleito
+
+
+def _http_erro(status):
+    import requests
+    r = requests.Response()
+    r.status_code = status
+    return requests.HTTPError(f'{status} Client Error', response=r)
+
+
+def test_cdn_do_tse_recusando_usa_a_copia_por_alguns_dias(tmp_path):
+    """23/12/2026: 403 do CDN enquanto o TSE publicava o arquivo de novo. Fica a cópia, com aviso."""
+    import datetime as dt
+
+    import pytest
+    from el_etl.eleitos import copia_do_cdn
+    arq = tmp_path / 'candidatos.csv.gz'
+    arq.write_bytes(b'x')
+    agora = dt.datetime(2026, 12, 23, 8, 54)
+    ant = {'fontes': {'candidatos': {'url': 'u', 'linhas': 10, 'baixado_em': '2026-12-22'}}}
+    f = copia_do_cdn('candidatos', _http_erro(403), str(arq), ant, agora)
+    assert f['linhas'] == 10 and '403' in f['aviso'] and '2026-12-22' in f['aviso']
+    # a mesma recusa por mais de 3 dias, outro erro ou sem cópia: falha
+    velho = {'fontes': {'candidatos': {'baixado_em': '2026-12-18'}}}
+    with pytest.raises(RuntimeError):
+        copia_do_cdn('candidatos', _http_erro(403), str(arq), velho, agora)
+    with pytest.raises(Exception):
+        copia_do_cdn('candidatos', _http_erro(500), str(arq), ant, agora)
+    with pytest.raises(Exception):
+        copia_do_cdn('candidatos', _http_erro(404), str(tmp_path / 'nao-existe'), ant, agora)

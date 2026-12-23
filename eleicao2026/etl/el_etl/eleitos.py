@@ -243,6 +243,28 @@ def baixar_senado(pasta):
     return len(out)
 
 
+DIAS_COPIA_CDN = 3
+
+
+def copia_do_cdn(nome, erro, arquivo, anterior, agora):
+    """O CDN do TSE recusou o arquivo (403 ou 404). Em 23/12/2026, às 11h54 UTC, consulta_cand_2026.zip deu 403 enquanto
+    o TSE publicava o arquivo de novo (last-modified 15h35 UTC); às 17h30 já respondia. Nesse caso fica a cópia já
+    baixada, com aviso, e a próxima execução pega o arquivo novo. Outro erro, sem cópia, ou a mesma recusa por mais de
+    DIAS_COPIA_CDN dias seguidos (a recusa pode ser de verdade): o erro sobe e o workflow falha."""
+    status = getattr(getattr(erro, 'response', None), 'status_code', None)
+    if status not in (403, 404) or not os.path.exists(arquivo):
+        raise erro
+    fonte = dict(anterior.get('fontes', {}).get(nome) or {})
+    baixado = fonte.get('baixado_em') or ''
+    if baixado and (agora.date() - dt.date.fromisoformat(baixado)).days > DIAS_COPIA_CDN:
+        raise RuntimeError(f'{nome}: o CDN do TSE recusa o arquivo (HTTP {status}) e a cópia é de {baixado}, '
+                           f'há mais de {DIAS_COPIA_CDN} dias') from erro
+    fonte['aviso'] = (f"CDN do TSE recusou o arquivo (HTTP {status}) em {agora.strftime('%Y-%m-%d %H:%M')}; "
+                      f"usada a cópia baixada em {baixado or 'data desconhecida'}")
+    print(f'::warning title=Eleitos 2026::{nome}: {fonte["aviso"]}', flush=True)
+    return fonte
+
+
 def baixar(pasta):
     """Baixa tudo para `pasta` (eleicao2026/dados/eleitos). Grava o que veio de cada fonte em coleta.json."""
     os.makedirs(pasta, exist_ok=True)
@@ -251,12 +273,17 @@ def baixar(pasta):
     info['fontes']['resultados'] = {'url': 'https://resultados.tse.jus.br/oficial/app/index.html',
                                     'arquivos': baixar_resultados(os.path.join(pasta, 'resultados'))}
     print('resultados oficiais: ok', flush=True)
-    u, lm, n = baixar_candidatos(pasta)
-    info['fontes']['candidatos'] = {'url': u, 'pagina': PAGINA_CAND, 'publicado': lm, 'linhas': n}
-    print(f'candidatos: {n} linhas ({lm})', flush=True)
-    u, lm, n = baixar_vagas(pasta)
-    info['fontes']['vagas'] = {'url': u, 'pagina': PAGINA_CAND, 'publicado': lm, 'linhas': n}
-    print(f'vagas: {n} linhas', flush=True)
+    anterior = json.load(open(os.path.join(pasta, 'coleta.json'), encoding='utf-8')) \
+        if os.path.exists(os.path.join(pasta, 'coleta.json')) else {}
+    for nome, fn, arquivo in (('candidatos', baixar_candidatos, 'candidatos.csv.gz'), ('vagas', baixar_vagas, 'vagas.csv')):
+        try:
+            u, lm, n = fn(pasta)
+        except requests.HTTPError as e:
+            info['fontes'][nome] = copia_do_cdn(nome, e, os.path.join(pasta, arquivo), anterior, agora)
+            continue
+        info['fontes'][nome] = {'url': u, 'pagina': PAGINA_CAND, 'publicado': lm, 'linhas': n,
+                                'baixado_em': agora.strftime('%Y-%m-%d')}
+        print(f'{nome}: {n} linhas ({lm})', flush=True)
     # Câmara e Senado só servem para ligar o eleito ao mandato de hoje: se a API cair, fica a última cópia baixada
     for nome, fn, url in (('camara', baixar_camara, CAMARA + '/deputados'), ('senado', baixar_senado, SENADO + '/senador/lista/atual')):
         try:
@@ -265,8 +292,6 @@ def baixar(pasta):
         except (requests.RequestException, KeyError, ValueError) as e:
             if not os.path.exists(os.path.join(pasta, nome + '.json')):
                 raise
-            anterior = json.load(open(os.path.join(pasta, 'coleta.json'), encoding='utf-8')) \
-                if os.path.exists(os.path.join(pasta, 'coleta.json')) else {}
             info['fontes'][nome] = {**anterior.get('fontes', {}).get(nome, {'url': url}), 'aviso': f'API fora do ar em '
                                     f"{info['coletado_em']}; usada a cópia anterior"}
             print(f'::warning title=Eleitos 2026::{nome}: {e}; usada a última cópia baixada', flush=True)

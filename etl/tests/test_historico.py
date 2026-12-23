@@ -17,17 +17,19 @@ def test_resumo_camara_soma_por_deputado_mes_e_tipo():
     linhas = [
         _linha("10", 1, 100), _linha("10", 1, 50, cat="DIVULGAÇÃO DA ATIVIDADE PARLAMENTAR."),
         _linha("10", 2, 30, data=""),  # telefonia sem data: fora da API
-        _linha("20", 3, -200, cat="COMPLEMENTAÇÃO DO AUXÍLIO-MORADIA", doc=200),  # sinal trocado no arquivo
+        _linha("20", 3, -200, cat="COMPLEMENTAÇÃO DO AUXÍLIO-MORADIA", doc=200),  # sinal trocado no arquivo antigo
+        _linha("10", 4, -40, doc=40),  # arquivo de 22/12/2026: gasto comum com o líquido negativo
+        _linha("10", 4, -15, cat="PASSAGEM AÉREA - SIGEPA"),  # devolução (documento negativo): continua negativa
         _linha("", 3, 70, nome="LIDERANÇA DO PT"),  # liderança: no total da Casa, fora dos deputados
         _linha("10", 5, 999, ano=2014),  # outro ano no mesmo arquivo: fora
     ]
     r = historico.resumir_camara(linhas, 2015)
-    assert r["total"] == 450 and r["notas"] == 5
+    assert r["total"] == 475 and r["notas"] == 7
     assert r["fora_parlamentares"] == 70
     p = r["pessoas"]["dep-10"]
-    assert p["total"] == 180 and p["por_mes"] == {"1": 150, "2": 30} and p["sem_data"] == {"2": 30}
+    assert p["total"] == 205 and p["por_mes"] == {"1": 150, "2": 30, "4": 25} and p["sem_data"] == {"2": 30}
     assert r["pessoas"]["dep-20"]["total"] == 200
-    assert r["meses"] == {"1": 150, "2": 30, "3": 270}
+    assert r["meses"] == {"1": 150, "2": 30, "3": 270, "4": 25}
     # o ponto final do nome do tipo não separa o mesmo tipo em dois
     assert "Divulgação da atividade parlamentar" in r["categorias"]
 
@@ -176,3 +178,29 @@ def test_coleta_inteira_grava_o_historico(coleta):
         if f.stem in pols and "2025" in x["anos"]:
             assert abs(x["anos"]["2025"]["total"] - pols[f.stem]["por_ano"]["2025"]["total"]) < 0.01
     assert coleta.validar(saida).ok
+
+
+def test_copia_do_historico_da_camara_tem_versao_e_apaga_a_antiga(tmp_path):
+    """Somas feitas com a regra antiga do sinal (oficial.MOTIVOS["camara_sinal_liquido"]) não podem ficar 30 dias."""
+    (tmp_path / "camara-2015.json").write_text("{}")
+    (tmp_path / "senado-2015.json").write_text("{}")
+    f = historico._copia(tmp_path, "camara", 2015)
+    assert f.name.startswith("camara-2015-v") and not (tmp_path / "camara-2015.json").exists()
+    assert historico._copia(tmp_path, "senado", 2015) == tmp_path / "senado-2015.json"
+    assert (tmp_path / "senado-2015.json").exists()
+
+
+def test_formato_da_cota_barra_sinal_trocado():
+    from sa_etl.build import formato_cota_camara
+    from sa_etl.validar import _conferir_formato_cota
+
+    def nota(v, cat="Combustíveis e lubrificantes.", **k):
+        return {"politico": "dep-1", "valor": v, "categoria": cat, **k}
+    certo = [nota(100)] * 1000 + [nota(-50, cat="Passagem aérea (comprada pela Câmara)"), nota(10, sem_nota=True)]
+    r = Resultado()
+    _conferir_formato_cota({"cota_camara": formato_cota_camara(certo)}, r)
+    assert not r.erros
+    trocado = [nota(-100)] * 1000 + [nota(200000, sem_nota=True)]
+    r = Resultado()
+    _conferir_formato_cota({"cota_camara": formato_cota_camara(trocado)}, r)
+    assert any("negativo" in e for e in r.erros) and any("sem nota" in e for e in r.erros)

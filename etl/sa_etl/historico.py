@@ -169,13 +169,23 @@ def resumir_senado(linhas: list[dict], ano: int) -> dict:
 
 def _ano_camara(ano: int, cache: Path) -> dict:
     # O arquivo que a coleta principal já baixou nesta execução serve; senão baixa numa pasta temporária e apaga.
-    principal = cache / f"camara-cota-{ano}.csv.zip"
+    principal = cache / f"camara-cota-{ano}-v{camara.VERSAO_COTA}.csv.zip"
     if principal.exists() and principal.stat().st_size > 0 and \
             (dt.datetime.now().timestamp() - principal.stat().st_mtime) / 3600 < 20:
         return resumir_camara(read_csv_file(principal), ano)
     with tempfile.TemporaryDirectory() as tmp:
         f = download(camara.COTA_URL.format(ano=ano), Path(tmp) / f"camara-cota-{ano}.csv.zip", validar=eh_zip)
         return resumir_camara(read_csv_file(f), ano)
+
+
+def _copia(pasta: Path, casa: str, ano: int) -> Path:
+    """Soma guardada de um ano. A da Câmara leva a versão do arquivo da cota (camara.VERSAO_COTA): quando a Câmara
+    muda o formato, as somas antigas, feitas com a regra antiga, são apagadas e refeitas."""
+    if casa != "camara":
+        return pasta / f"{casa}-{ano}.json"
+    for velho in [pasta / f"camara-{ano}.json"] + [pasta / f"camara-{ano}-v{v}.json" for v in range(2, camara.VERSAO_COTA)]:
+        velho.unlink(missing_ok=True)
+    return pasta / f"camara-{ano}-v{camara.VERSAO_COTA}.json"
 
 
 def _ano_senado(ano: int) -> dict:
@@ -193,7 +203,7 @@ def coletar_anos(cache: Path, hoje: dt.date | None = None, lista: list[int] | No
         for casa, buscar in (("camara", lambda a=ano: _ano_camara(a, cache)), ("senado", lambda a=ano: _ano_senado(a))):
             nome = "Câmara" if casa == "camara" else "Senado"
             try:
-                r = com_copia(pasta / f"{casa}-{ano}.json", buscar, f"Histórico da cota do {nome} em {ano}",
+                r = com_copia(_copia(pasta, casa, ano), buscar, f"Histórico da cota do {nome} em {ano}",
                               max_horas=_validade_horas(ano, hoje))
             except Exception as e:  # noqa: BLE001 - um ano faltando não para os outros
                 log.warning("Histórico: %s %s indisponível (%s)", casa, ano, e)

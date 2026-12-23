@@ -141,6 +141,21 @@ def completar_com_oficial(despesas: list[dict], politicos: list[dict], rec: dict
     return despesas + extras
 
 
+def formato_cota_camara(despesas: list[dict]) -> dict:
+    """Números para a conferência ver se o arquivo da cota da Câmara mudou de formato (validar._conferir_formato_cota).
+
+    Em 22/12/2026 a Câmara trocou o sinal do valor líquido em todos os anos (oficial.MOTIVOS["camara_sinal_liquido"]).
+    Os totais ficaram certos, porque completar_com_oficial completa cada mês com a página oficial, mas a diferença
+    "sem nota" subiu de R$ 43,6 milhões para R$ 805 milhões, e as notas ficaram negativas. Só passagem devolvida pode
+    ser negativa; o resto é sinal de que a fonte mudou."""
+    notas = [d for d in despesas if d["politico"].startswith("dep-") and not d.get("sem_nota") and not d.get("fonte_lista")]
+    negativas = [d for d in notas if d["valor"] < 0 and "passage" not in (d.get("categoria") or "").lower()]
+    sem_nota = [d for d in despesas if d.get("sem_nota")]
+    return {"notas": len(notas), "negativas_fora_passagem": len(negativas),
+            "valor_notas": round(sum(d["valor"] for d in notas), 2),
+            "meses_sem_nota": len(sem_nota), "valor_sem_nota": round(sum(d["valor"] for d in sem_nota), 2)}
+
+
 def salario_senadores(politicos: list[dict], rec: dict) -> dict:
     """O salário de senador é igual ao de deputado federal (mesmo subsídio). O Senado não o publica junto
     dos outros recursos, então usamos o valor pago aos deputados em cada mês (a mediana, que é o subsídio cheio)."""
@@ -511,6 +526,7 @@ def montar(dados: dict, saida: Path, anos: list[int], anos_notas: list[int] | No
         "grupos": GRUPOS, "medias": medias,
         "medias_casa": medias_casa.medias_da_casa(resumo, meses_periodo),
         "fora_da_lista": dados.get("fora_da_lista") or {},
+        "cota_camara": formato_cota_camara(despesas),
         "contagens": {"politicos": len(politicos), "despesas": len(despesas), "votacoes": len(votacoes),
                       "empresas_com_socios": len(emps)},
         "total_gasto": round(sum(d["valor"] for d in despesas), 2),

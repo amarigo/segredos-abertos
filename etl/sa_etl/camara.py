@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 from urllib.parse import quote
 from collections import defaultdict
 from pathlib import Path
@@ -20,6 +21,17 @@ log = logging.getLogger("sa_etl.camara")
 
 API = "https://dadosabertos.camara.leg.br/api/v2"
 COTA_URL = "https://www.camara.leg.br/cotas/Ano-{ano}.csv.zip"
+# Versão da cópia guardada do arquivo da cota. Sobe quando a Câmara muda o formato de todos os anos de uma vez: os anos
+# fechados ficam guardados para sempre e, sem isso, o cache misturaria anos no formato antigo com anos no novo.
+# v2: 22/12/2026, sinal do vlrLiquido trocado em todos os arquivos (valor_da_nota).
+VERSAO_COTA = 2
+
+
+def arquivo_cota(cache: Path, ano: int) -> Path:
+    """Onde fica a cópia guardada do arquivo da cota de um ano. Apaga a cópia de uma versão anterior."""
+    for velho in [cache / f"camara-cota-{ano}.csv.zip"] + [cache / f"camara-cota-{ano}-v{v}.csv.zip" for v in range(2, VERSAO_COTA)]:
+        velho.unlink(missing_ok=True)
+    return cache / f"camara-cota-{ano}-v{VERSAO_COTA}.csv.zip"
 ARQ = "https://dadosabertos.camara.leg.br/arquivos"
 VOT_URLS = {
     "votacoes": ARQ + "/votacoes/csv/votacoes-{ano}.csv",
@@ -71,6 +83,13 @@ def _deputado(d: dict, em_exercicio: bool = True) -> dict | None:
     }
 
 
+def _lista_em_exercicio() -> list[dict]:
+    ls = _paginas(f"{API}/deputados", {"itens": 100, "ordem": "ASC", "ordenarPor": "nome"})
+    if not ls:
+        raise RuntimeError("a API respondeu a lista de deputados vazia")  # não guarda uma lista vazia como cópia boa
+    return ls
+
+
 def deputados(anos: list[int] | None = None, cache: Path | None = None) -> list[dict]:
     """Deputados em exercício hoje e, com `anos`, também todos que tiveram mandato nas legislaturas desses anos.
 
@@ -81,7 +100,14 @@ def deputados(anos: list[int] | None = None, cache: Path | None = None) -> list[
     de hoje (a lista da legislatura repete a pessoa uma vez por nome ou partido que ela já usou)."""
     out: list[dict] = []
     vistos: set[str] = set()
-    for d in _paginas(f"{API}/deputados", {"itens": 100, "ordem": "ASC", "ordenarPor": "nome"}):
+    pasta = (cache or Path(".cache")) / "camara-deputados"
+    # Sempre pergunta à API (max_horas=0); se ela não aceitar conexão, usa a última lista boa, com aviso e data. Antes,
+    # sem cópia, a coleta inteira parava: em 22 e 23/12/2026 o GitHub Actions ficou sem conexão com a API em 3 de 9
+    # coletas, enquanto o resto das fontes respondia.
+    em_exercicio = com_copia(pasta / "em-exercicio.json",
+                             _lista_em_exercicio,
+                             "Deputados em exercício (API da Câmara)", max_horas=0)
+    for d in em_exercicio:
         x = _deputado(d)
         if x and x["id"] not in vistos:
             vistos.add(x["id"])
@@ -89,7 +115,6 @@ def deputados(anos: list[int] | None = None, cache: Path | None = None) -> list[
     log.info("Câmara: %d deputados em exercício", len(out))
     if not anos:
         return out
-    pasta = (cache or Path(".cache")) / "camara-deputados"
     linhas: dict[str, list[dict]] = defaultdict(list)  # id -> linhas da lista da legislatura
     for leg in legislaturas(anos):
         lista = com_copia(pasta / f"legislatura-{leg}.json",
@@ -149,15 +174,23 @@ def link_detalhe(nu, ano, mes, sub, cnpj, num, ide) -> str:
 
 
 def valor_da_nota(r: dict) -> float:
-    """Valor de uma linha do arquivo da cota, como a página oficial do deputado soma."""
-    valor = to_float(r.get("vlrLiquido"))
-    if valor < 0 < to_float(r.get("vlrDocumento")) and "MORADIA" in (r.get("txtDescricao") or "").upper():
-        # Complementação do auxílio-moradia: o arquivo anual traz o valor líquido negativo (em 2025, todas as 834
-        # linhas), mas é um gasto da cota. A página oficial de cada deputado soma o valor positivo (vlrDocumento):
-        # conferido em novembro de 2026 mês a mês (dep. 204422, jan/2025: 41.135,65 + 2 x 2.841,54 = 46.818,73,
-        # igual à página). Com o sinal trocado, o total ficava menor e a diferença virava "sem nota".
-        valor = -valor
-    return valor
+    """Valor de uma linha do arquivo da cota, como a página oficial do deputado soma.
+
+    O tamanho vem do valor líquido (vlrLiquido) e o sinal vem do valor do documento (vlrDocumento). Motivo: em 22/12/2026
+    a Câmara gerou de novo os arquivos de todos os anos, desde 2008, com o sinal do líquido trocado nas despesas comuns
+    (vlrDocumento 374,00 e vlrLiquido -374,00; em 2025, 170 mil linhas). Ficaram positivas só as passagens do SIGEPA e
+    da RPA e a complementação do auxílio-moradia, que antes vinha negativa (em 2025, as mesmas 834 linhas). A API
+    /deputados/{id}/despesas já mandava o sinal trocado desde 15/11/2026 (verificar.liquido). O documento continua
+    negativo só no que é devolução (bilhete devolvido: vlrDocumento e vlrLiquido negativos), então o sinal dele vale
+    nos dois formatos, o antigo e o novo. Documento menos glosa não serve para o tamanho: quando a cota do mês acaba, o
+    líquido é menor que o documento sem glosa nenhuma (hotel 295,50 e líquido -283,50, dep. 73433, 07/2026; em 2025,
+    220 notas de deputados, R$ 629 mil). Sem valor do documento, fica o líquido como veio.
+    oficial.MOTIVOS["camara_sinal_liquido"]."""
+    liquido = to_float(r.get("vlrLiquido"))
+    documento = to_float(r.get("vlrDocumento"))
+    if documento == 0:
+        return liquido
+    return math.copysign(abs(liquido), documento)
 
 
 def parse_cota(rows, ids: set[str]) -> list[dict]:
@@ -171,8 +204,8 @@ def parse_cota(rows, ids: set[str]) -> list[dict]:
         if not dep or pid(dep) not in ids:
             # Sem ideCadastro é nota de liderança de partido, não de deputado. Com ideCadastro, é um deputado que
             # faltou na lista: o gasto sumiria do site.
-            if ide.isdigit() and to_float(r.get("vlrLiquido")):
-                fora_da_lista("cota da Câmara", pid(ide), to_float(r.get("vlrLiquido")))
+            if ide.isdigit() and valor_da_nota(r):
+                fora_da_lista("cota da Câmara", pid(ide), valor_da_nota(r))
             continue
         valor = valor_da_nota(r)
         if valor == 0:
@@ -209,7 +242,7 @@ def despesas(anos: list[int], ids: set[str], cache: Path) -> list[dict]:
     out: list[dict] = []
     for ano in anos:
         try:
-            f = download(COTA_URL.format(ano=ano), cache / f"camara-cota-{ano}.csv.zip", max_horas=_validade(ano),
+            f = download(COTA_URL.format(ano=ano), arquivo_cota(cache, ano), max_horas=_validade(ano),
                          validar=eh_zip)
         except Exception as e:  # noqa: BLE001 - um ano faltando não deve parar tudo
             log.warning("Cota da Câmara %s indisponível: %s", ano, e)
