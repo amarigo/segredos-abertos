@@ -185,7 +185,11 @@ def download(url: str, dest: Path, max_horas: float | None = None, validar=None,
             return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
-        r = get(url, timeout=600, headers=headers)
+        # Arquivo, não JSON: a sessão pede "Accept: application/json" (o certo para as APIs), mas no portal gov.br
+        # (Plone) esse cabeçalho manda o pedido para a API do Plone, que responde 401 a quem não tem login. Foi o que
+        # parou os CSV de arrecadação da Receita de 09 a 23/12/2026 (sonda no GitHub Actions: 401 com
+        # application/json, 200 com */*). Por isso todo download pede */*, salvo se quem chama disser outro.
+        r = get(url, timeout=600, headers={"Accept": "*/*", **(headers or {})})
         if not r.content or (validar and not validar(r.content)):
             raise ValueError(f"resposta inválida de {url} ({len(r.content)} bytes)")
     except Exception as e:  # noqa: BLE001
