@@ -17,7 +17,7 @@ on:
     paths: ["terras-raras/**", "editais/**", ".github/workflows/terras-raras.yml"]
   pull_request:
     paths: ["terras-raras/**", ".github/workflows/terras-raras.yml"]
-  # Depois de cada "Dados e site" que deu certo no main: aquela execução pode ter montado a página com planilhas mais
+  # Depois de cada "Dados e site" no main (com sucesso ou falha): aquela execução pode ter montado a página com planilhas mais
   # velhas (começou antes do último push daqui) e publicado por cima. Aqui a página do main volta para o ar, por cima
   # daquela cópia nova do site. Se nada mudou, não publica de novo.
   workflow_run:
@@ -45,9 +45,13 @@ concurrency:
 
 jobs:
   conferir:
-    # Depois do "Dados e site", só quando ele deu certo (se falhou, nada novo foi ao ar). Uma coleta do Brasil que
-    # falhou não faz a execução falhar: ela publica com os dados anteriores do Brasil e termina com sucesso.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # Depois do "Dados e site", também quando ele terminou com falha: uma falha num job que não publica (em 22 e
+    # 23/12/2026, o "seguranca", pelo pypdf) pintava a execução de vermelho, e este workflow era pulado mesmo com o site
+    # publicado. Não tem risco: o resto do site vem sempre da última cópia cujo job "publicar" deu certo
+    # (ultima-copia-publicada.sh), e se nada mudou não publica de novo. Cancelada ou pulada: nada a fazer.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

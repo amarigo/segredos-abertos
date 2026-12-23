@@ -199,7 +199,10 @@ jobs:
           # pelos arquivos de download, que o Portal às vezes recusa.
           PORTAL_TRANSPARENCIA_CHAVE: ${{ secrets.PORTAL_TRANSPARENCIA_CHAVE }}
         # Se quebrar, a última linha do registro (o erro) vira anotação para o painel de status (/status/)
+        # pipefail: sem ele o passo pegava o código do tee (sempre 0), a coleta quebrada contava como certa e quem
+        # acusava era a conferência ("Arquivo faltando: meta.json"), como em 22 e 23/12/2026.
         run: |
+          set -o pipefail
           python -m sa_etl.build --saida ../site/public/data --cache .cache 2>&1 | tee coleta.log || {
             python anotar.py erro "Coleta dos dados" "A coleta parou com erro: $(grep -v '^\s*$' coleta.log | tail -n 1 | cut -c1-300)"
             exit 1
@@ -221,7 +224,7 @@ jobs:
         run: |
           set -o pipefail
           python -m sa_etl.validar ../site/public/data --anterior https://amarigo.github.io/segredos-abertos/data/meta.json $IGNORAR_QUEDA \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+            | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/conferencia-brasil.txt"
       # Segunda fonte oficial: sorteia números do site e confere cada um numa fonte oficial diferente (etl/sa_etl/verificar.py).
       # Cada diferença é classificada (etl/sa_etl/oficial.py). Com motivo conhecido, o site já usa o número oficial e explica.
       # Sem motivo, fica "em revisão" no site; se passar do limite numa seção (código 3), a publicação é barrada e o site
@@ -268,6 +271,11 @@ jobs:
           else ETAPA="Verificação com a segunda fonte"; fi
           echo "novos=0" >> "$GITHUB_OUTPUT"
           echo "etapa=$ETAPA" >> "$GITHUB_OUTPUT"
+          # O motivo vai para o aviso de falhas seguidas (issue no GitHub), que antes só dizia "veja o registro"
+          if [ "$COLETA" != "success" ]; then MOTIVO=$(grep -v '^\s*$' etl/coleta.log 2>/dev/null | tail -n 1 || true)
+          elif [ "$CONFERENCIA" != "success" ]; then MOTIVO=$(grep -m 1 '^- ERRO: ' "$RUNNER_TEMP/conferencia-brasil.txt" 2>/dev/null | sed 's/^- ERRO: //' || true)
+          else MOTIVO="diferenças sem motivo acima do limite na verificação (veja verificacao.md)"; fi
+          echo "motivo=$(printf '%s' "$MOTIVO" | tr -d '\r\n' | cut -c1-300)" >> "$GITHUB_OUTPUT"
           bash .github/scripts/ultima-copia-publicada.sh "$RUNNER_TEMP/copia"
           test -f "$RUNNER_TEMP/copia/data/meta.json" || { echo "::error title=Dados do Brasil::A cópia publicada não tem data/meta.json; nada publicado"; exit 1; }
           rm -rf site/public/data && mkdir -p site/public/data && cp -a "$RUNNER_TEMP/copia/data/." site/public/data/
@@ -283,9 +291,10 @@ jobs:
         continue-on-error: true
         env:
           ETAPA: ${{ steps.nacional.outputs.etapa }}
+          MOTIVO: ${{ steps.nacional.outputs.motivo }}
         run: |
           python etl/falhas_seguidas.py --meta site/public/data/meta.json --estado etl/.cache/falhas-seguidas.json \
-            --saida falhas-fontes.json ${ETAPA:+--etapa "$ETAPA"} | tee -a "$GITHUB_STEP_SUMMARY"
+            --saida falhas-fontes.json ${ETAPA:+--etapa "$ETAPA"} ${MOTIVO:+--motivo "$MOTIVO"} | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && steps.falhas.outcome == 'success'
         continue-on-error: true

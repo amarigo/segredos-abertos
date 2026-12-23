@@ -245,6 +245,18 @@ def test_lista_de_deputados_fora_do_ar_para_tudo(coleta):
     assert not list(coleta.tmp.glob("saida*/meta.json"))
 
 
+def test_lista_de_deputados_fora_do_ar_usa_a_ultima_lista_boa(coleta):
+    """Em 22 e 23/12/2026 a API da Câmara não aceitou conexão do GitHub Actions em 3 de 9 coletas, e a coleta inteira
+    parava. Com uma lista boa guardada, a coleta segue com ela e avisa com a data."""
+    gov = coleta.usar(FakeGov())
+    boa = coleta.rodar()
+    gov.falhar(DEPUTADOS, "timeout")
+    ruim = coleta.rodar()
+    meta = coleta.ler(ruim, "meta.json")
+    assert meta["contagens"]["politicos"] == coleta.ler(boa, "meta.json")["contagens"]["politicos"]
+    assert any("Deputados em exercício" in a for a in meta["avisos"])
+
+
 def test_lista_de_deputados_vazia_para_tudo(coleta):
     gov = coleta.usar(FakeGov(n_dep=0))
     with pytest.raises(RuntimeError):

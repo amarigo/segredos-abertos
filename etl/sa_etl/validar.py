@@ -273,6 +273,8 @@ def validar(saida: Path, minimos: dict | None = None, anterior: dict | None = No
 
     # ---------------- julgamentos do STF (aba de votações)
     _conferir_tribunais(saida, r)
+    # antes da campanha: se a fonte mudou o formato, este é o motivo que aparece primeiro (e vai para o aviso)
+    _conferir_formato_cota(meta, r)
     _conferir_campanha(saida, r)
     _conferir_gabinetes(saida, pols, r)
     _conferir_historico(saida, r)
@@ -627,6 +629,9 @@ def _conferir_campanha(saida: Path, r: Resultado) -> None:
                 r.erro(f"Campanha {g.stem}: doador ligado a sócio sem CPF mascarado")
             if not (x.get("cota") or x.get("emendas")):
                 r.erro(f"Campanha {g.stem}: ligação sem dinheiro do mandato ({x.get('tipo')})")
+            elif (x.get("cota") or 0) < 0 or (x.get("emendas") or 0) < 0:
+                # pode ser só devolução de passagem; o caso em massa (sinal trocado na fonte) é erro em _conferir_formato_cota
+                r.alerta(f"Campanha {g.stem}: ligação com dinheiro do mandato negativo ({x.get('tipo')})")
             if not (saida / "e" / f"{(x.get('empresa') or {}).get('cnpj')}.json").exists():
                 r.erro(f"Campanha {g.stem}: ligação com empresa sem página ({(x.get('empresa') or {}).get('cnpj')})")
     if n_perfis != len(geral.get("ligacoes") or []):
@@ -931,11 +936,38 @@ def _conferir_um_historico(d: dict, soma: dict, r: Resultado, nome: str) -> None
         cats = sum((x.get("categorias") or {}).values())
         if abs(cats - x["total"]) > 1:
             r.erro(f"{nome} {x['casa']} {x['ano']}: soma dos tipos de despesa ({cats:.2f}) diferente do total")
+        if x["total"] < 0:
+            # um ano inteiro negativo é a fonte com o sinal trocado (oficial.MOTIVOS["camara_sinal_liquido"])
+            r.erro(f"{nome} {x['casa']} {x['ano']}: total negativo ({x['total']}): a fonte mudou o sinal dos valores?")
         if x.get("total_hoje") is not None and x["total"] > 0 and not (0.5 < x["total_hoje"] / x["total"] < 5):
             r.erro(f"{nome} {x['casa']} {x['ano']}: valor corrigido pela inflação fora do razoável")
     for ano, cs in sorted(casas.items()):
         if len(cs) < 2:
             r.alerta(f"{nome}: {ano} só tem {', '.join(sorted(cs))}")
+
+
+# Formato do arquivo da cota da Câmara (build.formato_cota_camara). Numa coleta normal, quase nenhuma nota fora de
+# passagem é negativa e a diferença "sem nota" fica perto de 8% do total (R$ 43,6 milhões em 22/12/2026). Com o sinal
+# trocado pela Câmara em 22/12/2026, 75% das notas ficaram negativas e a diferença passou de R$ 800 milhões.
+NOTAS_NEGATIVAS_MAX = 0.05
+SEM_NOTA_MAX = 0.25
+NOTAS_MINIMAS = 1000  # com poucas notas (testes, coleta parcial) a parte negativa não diz nada; a coleta real tem 400 mil
+
+
+def _conferir_formato_cota(meta: dict, r: Resultado) -> None:
+    c = meta.get("cota_camara")
+    if not c or (c.get("notas") or 0) < NOTAS_MINIMAS:
+        return
+    parte = c["negativas_fora_passagem"] / c["notas"]
+    if parte > NOTAS_NEGATIVAS_MAX:
+        r.erro(f"Cota da Câmara: {c['negativas_fora_passagem']} de {c['notas']} notas fora de passagem com valor negativo "
+               f"({parte:.0%}): a fonte mudou o formato dos valores?")
+    total = c["valor_notas"] + c["valor_sem_nota"]
+    if total > 0 and c["valor_sem_nota"] / total > SEM_NOTA_MAX:
+        r.erro(f"Cota da Câmara: a diferença sem nota (R$ {c['valor_sem_nota']:,.2f} em {c['meses_sem_nota']} meses) é "
+               f"{c['valor_sem_nota'] / total:.0%} do total: a fonte mudou o formato dos valores?")
+    elif total <= 0:
+        r.erro(f"Cota da Câmara: total das notas e da diferença sem nota não é positivo (R$ {total:,.2f})")
 
 
 CHAVES_PROIBIDAS_TSE = {"cpf", "email", "titulo", "titulo_eleitor", "descricao", "ds_bem"}

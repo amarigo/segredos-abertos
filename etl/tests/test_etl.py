@@ -164,6 +164,34 @@ def test_auxilio_moradia_entra_positivo():
     assert [r["valor"] for r in rows] == [2841.54, -500]  # devolução de passagem continua negativa
 
 
+def test_valor_da_nota_aceita_o_sinal_antigo_e_o_novo():
+    """Em 22/12/2026 a Câmara trocou o sinal do vlrLiquido em todos os anos (oficial.MOTIVOS["camara_sinal_liquido"]).
+    Linhas reais dos arquivos de hoje e do formato antigo dão o mesmo valor."""
+    cab = '"ideCadastro";"nuDeputadoId";"txtDescricao";"vlrDocumento";"vlrGlosa";"vlrLiquido";"numAno";"numMes"\n'
+    linhas = [
+        ("COMBUSTÍVEIS E LUBRIFICANTES", "374.0", "0.0", "-374.0", 374.0),  # novo: dep. 204492, 01/2025
+        ("COMBUSTÍVEIS E LUBRIFICANTES", "374.0", "0.0", "374.0", 374.0),  # antigo
+        ("MANUTENÇÃO DE ESCRITÓRIO DE APOIO", "800.0", "85.71", "-714.29", 714.29),  # com glosa
+        ("HOSPEDAGEM ,EXCETO DO PARLAMENTAR NO DISTRITO FEDERAL", "295.5", "0.0", "-283.5", 283.5),  # cota do mês no fim
+        ("SERVIÇO DE TÁXI, PEDÁGIO E ESTACIONAMENTO", "77.0", "0.0", "0.0", None),  # nada pago: fica de fora
+        ("PASSAGEM AÉREA - SIGEPA", "1200.0", "0.0", "1200.0", 1200.0),  # passagem: positiva nos dois
+        ("PASSAGEM AÉREA - SIGEPA", "-500.0", "0.0", "-500.0", -500.0),  # devolução continua negativa
+        ("COMPLEMENTAÇÃO DO AUXÍLIO-MORADIA", "2841.54", "0.0", "2841.54", 2841.54),  # novo
+        ("COMPLEMENTAÇÃO DO AUXÍLIO-MORADIA", "2841.54", "0.0", "-2841.54", 2841.54),  # antigo
+    ]
+    csv_ = cab + "".join(f'"1";"3001";"{c}";"{d}";"{g}";"{l}";"2025";"1"\n' for c, d, g, l, _ in linhas)
+    rows = camara.parse_cota(read_csv_text(csv_), {"dep-1"})
+    assert [r["valor"] for r in rows] == [v for *_, v in linhas if v is not None]
+
+
+def test_cota_guardada_com_versao_apaga_a_antiga(tmp_path):
+    """Os anos fechados ficam guardados para sempre: quando o formato muda, a cópia antiga tem de sair."""
+    velho = tmp_path / "camara-cota-2023.csv.zip"
+    velho.write_bytes(b"x")
+    novo = camara.arquivo_cota(tmp_path, 2023)
+    assert not velho.exists() and novo.name == f"camara-cota-2023-v{camara.VERSAO_COTA}.csv.zip"
+
+
 def test_cota_usa_idecadastro():
     csv_ = '"ideCadastro";"nuDeputadoId";"txtDescricao";"vlrLiquido";"numAno";"numMes"\n"204379";"3001";"TELEFONIA";"10";"2025";"1"\n'
     rows = camara.parse_cota(read_csv_text(csv_), {"dep-204379"})
