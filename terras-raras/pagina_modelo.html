@@ -15,6 +15,7 @@
   --bad:#B42318; --bad-soft:#FDECEA; --warn:#8F5600; --warn-soft:#FFF4D6; --good:#168821; --good-soft:#E3F2E5;
   --band-ink:#FFFFFF; --band-muted:#D3DCEB; --band-line:rgba(255,255,255,.18);
   --s1:#1351B4; --s2:#B23A0A; --s3:#168821; --sn:#8A93A3; --sx:#4F5B6B;
+  --c5:#7B5BD6; --c6:#A77B00; --c7:#0F8F82; --c8:#C2408A; --c9:#8C5A2B;
   --mapbg:#EEF1F5; --muni:#FFFFFF; --sea:#E6EEF8; --land:#D2D9E3;
   --f-display:"Raleway", "Rawline", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-body:"Raleway", "Rawline", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -28,6 +29,7 @@
   --bad:#FF9C8F; --bad-soft:#3B1F1D; --warn:#FFB547; --warn-soft:#3A2E0A; --good:#36C35A; --good-soft:#123221;
   --band-ink:#FFFFFF; --band-muted:#B7C3D9; --band-line:rgba(255,255,255,.16);
   --s1:#7FB0FF; --s2:#FF8A4C; --s3:#36C35A; --sn:#77809A; --sx:#B3BCCB;
+  --c5:#A08BF0; --c6:#E0B33A; --c7:#2BC2B1; --c8:#F07DBF; --c9:#D29A63;
   --mapbg:#0E1729; --muni:#1A2740; --sea:#0E1729; --land:#24324D; --shadow:0 1px 3px rgba(0,0,0,.5); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0B1220; --surface:#111B2E; --surface-2:#16233B; --ink:#EEF2F8; --muted:#A9B4C6; --line:#26324A; --hover:#16233B;
@@ -36,6 +38,7 @@
   --bad:#FF9C8F; --bad-soft:#3B1F1D; --warn:#FFB547; --warn-soft:#3A2E0A; --good:#36C35A; --good-soft:#123221;
   --band-ink:#FFFFFF; --band-muted:#B7C3D9; --band-line:rgba(255,255,255,.16);
   --s1:#7FB0FF; --s2:#FF8A4C; --s3:#36C35A; --sn:#77809A; --sx:#B3BCCB;
+  --c5:#A08BF0; --c6:#E0B33A; --c7:#2BC2B1; --c8:#F07DBF; --c9:#D29A63;
   --mapbg:#0E1729; --muni:#1A2740; --sea:#0E1729; --land:#24324D; --shadow:0 1px 3px rgba(0,0,0,.5); color-scheme:dark}
 *{box-sizing:border-box}
 html{font-size:var(--base);font-feature-settings:"lnum" 1}
@@ -299,7 +302,7 @@ footer .wrap{display:grid;gap:8px}
 <div id="tip" hidden></div>
 
 <footer><div class="wrap">
-  <div>Projeto cidadão. Dados em planilhas abertas, com fonte e data em cada linha · atualizado em <span id="upd"></span> · <a href="#dados">dicionário de indicadores e frescor dos dados</a>.</div>
+  <div>Projeto cidadão. Dados em planilhas abertas, com fonte e data em cada linha · atualizado em <span id="upd"></span> · <a href="#dados">dicionário de indicadores e última atualização dos dados</a>.</div>
   <div>Mapas: malha municipal do IBGE e Natural Earth, simplificadas. Informações de empresas são declarações delas. Itens "a verificar" ainda precisam de confirmação em fonte primária.</div>
 </div></footer>
 
@@ -355,7 +358,13 @@ const PRIO = ["Licenciamento", "Passivo", "Produção (outro minério)", "Explor
 const catColor = c => css((CATS.find(x => x[0] === c) || [, "--sn"])[1]);
 const catLabel = c => (CATS.find(x => x[0] === c) || [, , c])[2];
 const PAISCOR = { "Austrália": "--s1", "Canadá": "--s2", "Estados Unidos": "--s3", "Brasil": "--sx" };
-const paisColor = p => css(PAISCOR[p] || "--sn");
+// Países fora dos quatro principais ganham a próxima cor livre, sempre a mesma na página toda.
+// Só o que não é país ("A verificar", "-") fica cinza.
+const CORES_EXTRA = ["--c5", "--c6", "--c7", "--c8", "--c9"];
+const paisColor = p => {
+  if (!PAISCOR[p]) PAISCOR[p] = /verificar|^-?$/i.test(p) ? "--sn" : (CORES_EXTRA[Object.keys(PAISCOR).filter(k => CORES_EXTRA.includes(PAISCOR[k])).length % CORES_EXTRA.length]);
+  return css(PAISCOR[p]);
+};
 const pais1 = p => (p || "").split(/ \/|;/)[0].trim();
 
 /* ---------- índices ---------- */
@@ -427,7 +436,7 @@ function ticker() {
     item("I17", "Dados conferidos", quando(dAtual), fmtDate(DADOS.atualizado_em)),
   );
   const f = document.getElementById("frescor");
-  f.replaceChildren($("span", { class: "live" + (dAtual > 3 ? " velho" : "") }, dAtual > 3 ? "atualização atrasada" : "atualizado todo dia"), $("span", {}, "fontes: planilhas abertas com link e data em cada linha"), go("dados", "ver frescor de cada planilha →"));
+  f.replaceChildren($("span", { class: "live" + (dAtual > 3 ? " velho" : "") }, dAtual > 3 ? "atualização atrasada" : "atualizado todo dia"), $("span", {}, "fontes: planilhas abertas com link e data em cada linha"), go("dados", "ver a última atualização de cada planilha →"));
 }
 
 /* ---------- menu e rotas ---------- */
@@ -822,7 +831,7 @@ function pProjeto(id) {
 function pEmpresas() {
   view.append($("p", { class: "eyebrow" }, "Quem é quem"), $("h1", { class: "small" }, "Empresas, donos e investidores"), $("p", { class: "lede" }, `${DADOS.empresas.length} empresas, investidores, compradores, vendedores e órgãos públicos ligados às terras raras de Minas. Cada ficha diz de onde vem a informação e se ela já foi confirmada.`));
   const porPais = {}; DADOS.empresas.forEach(e => { const k = pais1(e.pais_sede.replace(/\s*\(.*\)/, "")); porPais[k] = (porPais[k] || 0) + 1; });
-  const partes = Object.entries(porPais).sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ label: p, value: n, color: paisColor(p) }));
+  const partes = Object.entries(porPais).sort((a, b) => (/verificar/i.test(a[0]) - /verificar/i.test(b[0])) || b[1] - a[1]).map(([p, n]) => ({ label: p, value: n, color: paisColor(p) }));
   view.append($("div", { class: "paper pad", style: "margin-bottom:16px" }, $("h3", {}, "Empresas por país da sede"), $("div", { style: "height:10px" }), pilha(partes, { fmt: v => String(v) })));
   const inp = $("input", { type: "search", id: "busca-empresas", placeholder: "Buscar empresa, pessoa ou país…", "aria-label": "Buscar empresa" });
   const papeis = [...new Set(DADOS.empresas.map(e => e.papel))].sort();
@@ -842,7 +851,7 @@ function pEmpresa(id) {
   view.append(crumbs(go("empresas", "Quem é quem"), shortName(e)), $("h1", { class: "small" }, shortName(e)),
     $("p", { class: "lede" }, e.projetos.length ? `${plural(e.projetos.length, "projeto de terras raras ligado", "projetos de terras raras ligados")} a ${shortName(e)} em ${plural(regs.size, "região", "regiões")} de Minas Gerais.` : `${e.papel} · ${e.pais_sede}`),
     $("div", { class: "chips", style: "margin-top:10px" }, $("span", { class: "chip p" }, e.papel), $("span", { class: "chip" }, e.pais_sede), filled(e.bolsa_ticker) ? $("span", { class: "chip" }, e.bolsa_ticker) : null, statusChip(e.confianca)));
-  view.append($("h2", {}, "Ficha"), $("dl", { class: "sheet paper" }, [["Nome completo", e.nome], ["Em Minas", e.onde_em_mg], ["Donos e acionistas", e.donos_acionistas_controle], ["Pessoas-chave", e.pessoas_chave], ["Fonte", ext(e.fonte_url, fmtDate(e.fonte_data))], ["Conferido em", fmtDate(e.verificado_em)]].filter(([, v]) => v && filled(v)).map(([k, v]) => [$("dt", {}, k), $("dd", {}, v)])));
+  view.append($("h2", {}, "Ficha"), $("dl", { class: "sheet paper" }, [["Nome completo", e.nome], ["Em Minas", e.onde_em_mg], ["Donos e acionistas", e.donos_acionistas_controle], ["Maiores acionistas", filled(e.maiores_acionistas) ? [e.maiores_acionistas, " · ", ext(e.acionistas_fonte_url, "fonte de " + fmtDate(e.acionistas_data))] : ""], ["Pessoas-chave", e.pessoas_chave], ["Fonte", ext(e.fonte_url, fmtDate(e.fonte_data))], ["Conferido em", fmtDate(e.verificado_em)]].filter(([, v]) => v && filled(v)).map(([k, v]) => [$("dt", {}, k), $("dd", {}, v)])));
   if (e.projetos.length) { view.append($("h2", {}, "Projetos")); view.append(tabelaProjetos(e.projetos)); }
 }
 
@@ -1129,7 +1138,7 @@ function pDados(alvo) {
 
   const tb = $("tbody");
   F.forEach(f => tb.append($("tr", {}, $("td", {}, NOME_TABELA[f.t]), $("td", { class: "num mono" }, String(f.n)), $("td", { class: "num mono" }, fmtDate(f.nova)), $("td", {}, $("span", { class: "chip " + (f.estado === "em dia" ? "ok" : f.estado === "atenção" ? "warn" : "bad") }, f.estado + " · " + quando(f.d))), $("td", { class: "num mono" }, f.velhas ? String(f.velhas) : "—"), $("td", {}, ext(URL_PLANILHA(f.t), f.t + ".csv")))));
-  view.append($("h2", {}, "Frescor de cada planilha"), $("div", { class: "paper tablebox" }, $("table", {}, $("thead", {}, $("tr", {}, ["Planilha", "Linhas", "Conferida por último", "Situação", "Linhas com mais de 30 dias", "Baixar"].map(h => $("th", {}, h)))), tb)));
+  view.append($("h2", {}, "Última atualização de cada planilha"), $("div", { class: "paper tablebox" }, $("table", {}, $("thead", {}, $("tr", {}, ["Planilha", "Linhas", "Conferida por último", "Situação", "Linhas com mais de 30 dias", "Baixar"].map(h => $("th", {}, h)))), tb)));
 
   const busca = $("input", { type: "search", id: "busca-tudo", placeholder: "Ex.: Solvay, CIMCE, Araxá, BNDES…", "aria-label": "Buscar em todas as planilhas" }), res = $("div", {});
   view.append($("h2", {}, "Buscar em todos os dados"), $("p", { class: "muted" }, "Procura em todas as planilhas ao mesmo tempo e leva à página certa."), $("div", { class: "tools" }, busca), res);

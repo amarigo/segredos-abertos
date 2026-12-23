@@ -74,7 +74,7 @@ Escreva no projeto: **"atualize o tracker de terras raras"**. O Claude pesquisa 
 - [ ] SGB: resultados do mapeamento do Alto Paranaíba
 - [ ] Imprensa regional (Poços Já, Folha Regional, SulMinasTV, Jornal Mantiqueira) e nacional (Diário do Comércio, CNN Brasil, Times Brasil, Brasil Mineral, eixos, Agência Minas, Agência Gov). Notícia achada só em site estrangeiro (ASX, Mining Weekly, Small Caps...): procurar a cobertura nacional e pôr em `fonte_url_2`; notícia nacional com anúncio oficial da empresa lá fora: o anúncio pode ser a segunda fonte
 - [ ] Rota do minério: contrato ou memorando novo de venda do concentrado vira linha em `fluxos.csv`; contrato que passou a vinculante muda `situacao`
-- [ ] Dados e método: a página mostra o frescor de cada planilha e "sinais" (linhas conferidas há mais de 30 dias, itens com uma fonte só); reconfira as linhas apontadas e atualize `verificado_em`
+- [ ] Dados e método: a página mostra a última atualização de cada planilha e "sinais" (linhas conferidas há mais de 30 dias, itens com uma fonte só); reconfira as linhas apontadas e atualize `verificado_em`
 - [ ] Perda por não processar no Brasil: dólar PTAX do dia pela API do Banco Central (`olinda.bcb.gov.br/olinda/servico/PTAX`), na linha `Câmbio` de `numeros.csv`; estudo de viabilidade novo, revisado ou comprador novo de um projeto de MG vira linha ou mudança em `perda_processamento.csv`
 - [ ] Propostas: ideias usadas com o petróleo (no Brasil e no mundo) que servem para terras raras, com fonte oficial; não repetir o que já está em `propostas.csv`
 
