@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import math
+import unicodedata
 from urllib.parse import quote
 from collections import defaultdict
 from pathlib import Path
@@ -24,7 +25,16 @@ COTA_URL = "https://www.camara.leg.br/cotas/Ano-{ano}.csv.zip"
 # Versão da cópia guardada do arquivo da cota. Sobe quando a Câmara muda o formato de todos os anos de uma vez: os anos
 # fechados ficam guardados para sempre e, sem isso, o cache misturaria anos no formato antigo com anos no novo.
 # v2: 22/12/2026, sinal do vlrLiquido trocado em todos os arquivos (valor_da_nota).
-VERSAO_COTA = 2
+# v3: 23/12/2026, telefonia e correios dos anos antigos com documento negativo sem ser devolução (valor_da_nota).
+VERSAO_COTA = 3
+
+# Despesas em que o valor do documento vem negativo sem ser devolução: nos arquivos antigos, a Câmara lança assim a
+# conta de telefone do ramal, do celular e do imóvel funcional (de 2008 a 2012) e os serviços dos Correios (de 2009 a
+# 2023), e o valor entra na cota (no formato de antes de 22/12/2026 o líquido era positivo). Conferido em 23/12/2026,
+# ano a ano de 2008 a 2025, com as somas publicadas antes da troca: diferença de no máximo 0,05% (notas lançadas
+# depois). Com o sinal do documento, a telefonia de 2009 daria R$ 416.964 em vez de R$ 15.569.515, e os Correios de
+# 2009, -R$ 3,9 milhões em vez de R$ 5,2 milhões. Nas passagens (RPA e SIGEPA) o documento negativo é devolução mesmo.
+SEM_SINAL_NO_DOCUMENTO = ("TELEFONIA", "SERVICOS POSTAIS")
 
 
 def arquivo_cota(cache: Path, ano: int) -> Path:
@@ -173,6 +183,10 @@ def link_detalhe(nu, ano, mes, sub, cnpj, num, ide) -> str:
                           num=quote((num or "").strip()), ide=(ide or "").strip() or "0")
 
 
+def _sem_acento(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+
+
 def valor_da_nota(r: dict) -> float:
     """Valor de uma linha do arquivo da cota, como a página oficial do deputado soma.
 
@@ -184,12 +198,15 @@ def valor_da_nota(r: dict) -> float:
     negativo só no que é devolução (bilhete devolvido: vlrDocumento e vlrLiquido negativos), então o sinal dele vale
     nos dois formatos, o antigo e o novo. Documento menos glosa não serve para o tamanho: quando a cota do mês acaba, o
     líquido é menor que o documento sem glosa nenhuma (hotel 295,50 e líquido -283,50, dep. 73433, 07/2026; em 2025,
-    220 notas de deputados, R$ 629 mil). Sem valor do documento, fica o líquido como veio.
+    220 notas de deputados, R$ 629 mil). Sem valor do documento, fica o líquido como veio. Exceção: telefonia e
+    correios (SEM_SINAL_NO_DOCUMENTO), em que o documento negativo não é devolução.
     oficial.MOTIVOS["camara_sinal_liquido"]."""
     liquido = to_float(r.get("vlrLiquido"))
     documento = to_float(r.get("vlrDocumento"))
     if documento == 0:
         return liquido
+    if _sem_acento(r.get("txtDescricao") or "").strip(" .").upper() in SEM_SINAL_NO_DOCUMENTO:
+        return abs(liquido)
     return math.copysign(abs(liquido), documento)
 
 

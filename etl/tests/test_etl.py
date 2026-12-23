@@ -178,6 +178,12 @@ def test_valor_da_nota_aceita_o_sinal_antigo_e_o_novo():
         ("PASSAGEM AÉREA - SIGEPA", "-500.0", "0.0", "-500.0", -500.0),  # devolução continua negativa
         ("COMPLEMENTAÇÃO DO AUXÍLIO-MORADIA", "2841.54", "0.0", "2841.54", 2841.54),  # novo
         ("COMPLEMENTAÇÃO DO AUXÍLIO-MORADIA", "2841.54", "0.0", "-2841.54", 2841.54),  # antigo
+        # Anos antigos (arquivos de 23/12/2026): documento negativo que não é devolução. Telefone do imóvel funcional
+        # (2008, nota 3952163) e Correios (2009 a 2023) entram na cota, como nas somas publicadas antes da troca.
+        ("TELEFONIA", "-80.01", "0.0", "-80.01", 80.01),
+        ("TELEFONIA", "-80.01", "0.0", "80.01", 80.01),  # antigo
+        ("SERVIÇOS POSTAIS", "-35.5", "0.0", "-35.5", 35.5),
+        ("PASSAGEM AÉREA - RPA", "-420.0", "0.0", "-420.0", -420.0),  # RPA: documento negativo é devolução mesmo
     ]
     csv_ = cab + "".join(f'"1";"3001";"{c}";"{d}";"{g}";"{l}";"2025";"1"\n' for c, d, g, l, _ in linhas)
     rows = camara.parse_cota(read_csv_text(csv_), {"dep-1"})

@@ -72,11 +72,13 @@ MOTIVOS: dict[str, dict] = {
         "explica": "Em 22/12/2026 a Câmara publicou de novo os arquivos da cota de todos os anos, desde 2008, com o valor "
                    "líquido das despesas comuns negativo (documento de R$ 374,00, líquido de -R$ 374,00). Só as "
                    "passagens do SIGEPA e da RPA e a complementação do auxílio-moradia ficaram positivas. A API de "
-                   "despesas já trazia o sinal trocado desde 15/11/2026. O valor do documento continua negativo só nas "
-                   "devoluções.",
+                   "despesas já trazia o sinal trocado desde 15/11/2026. O valor do documento continua negativo nas "
+                   "devoluções e, nos anos antigos, também na telefonia (2008 a 2012) e nos Correios (2009 a 2023), "
+                   "que não são devoluções.",
         "decisao": "O site usa o tamanho do valor líquido e o sinal do valor do documento. Assim cada nota fica como a "
-                   "página oficial do deputado soma, no formato antigo e no novo. As cópias guardadas dos arquivos e das "
-                   "somas do histórico foram refeitas.",
+                   "página oficial do deputado soma, no formato antigo e no novo. Telefonia e Correios usam só o tamanho "
+                   "(conferido em 23/12/2026, ano a ano de 2008 a 2025, com as somas publicadas antes da troca). As cópias "
+                   "guardadas dos arquivos e das somas do histórico foram refeitas.",
         "corrigido": True,
     },
     "camara_fora_do_mandato": {
