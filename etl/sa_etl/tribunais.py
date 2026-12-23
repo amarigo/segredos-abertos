@@ -1,7 +1,10 @@
 """Como cada ministro do STF votou: julgamentos do Plenário em sessão virtual.
 
 Fonte: o próprio portal do STF. O STF não tem API pública documentada nem arquivo de dados abertos com o voto de cada
-ministro (o "Corte Aberta" traz só painéis e totais). Por isso usamos os serviços em JSON que as páginas oficiais do
+ministro (o "Corte Aberta" traz só painéis e totais). Conferido de novo em 23/12/2026: a base de decisões do Corte
+Aberta (transparencia.stf.jus.br/extensions/decisoes/decisoes.html) dá um só ministro por decisão (o relator, ou o
+primeiro a divergir quando o relator fica vencido), e o portal responde HTTP 403 a quem não é navegador. Pedido de
+acesso feito ao STF pela Lei de Acesso à Informação. Por isso usamos os serviços em JSON que as páginas oficiais do
 portal chamam para mostrar a pauta e o placar de cada processo (opção 2/3 da regra "API primeiro"):
 
 1. Calendário: portal.stf.jus.br/pauta/services/calendario-service.asp?dados=calendarios&mes=MM&ano=AAAA
