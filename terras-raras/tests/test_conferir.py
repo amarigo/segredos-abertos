@@ -44,6 +44,15 @@ def test_sem_fonte_ou_data_barra():
     assert any("propostas.csv" in e and "verificado_em" in e for e in erros)
 
 
+def test_maiores_acionistas_sem_fonte_ou_data_barram():
+    d = base()
+    d["empresas"][0]["maiores_acionistas"] = "Fundo X 9,9% (aviso à bolsa)"
+    erros = c.conferir(d, MUNICIPIOS, HOJE)
+    assert any("acionistas_fonte_url" in e for e in erros) and any("acionistas_data" in e for e in erros)
+    d["empresas"][0].update(acionistas_fonte_url="https://www.asx.com.au/x", acionistas_data="2026-11-20")
+    assert c.conferir(d, MUNICIPIOS, HOJE) == []
+
+
 def test_data_no_futuro_ou_invalida_barra():
     d = base()
     d["empresas"][0]["verificado_em"] = "2026-12-01"
