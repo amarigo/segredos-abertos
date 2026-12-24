@@ -10,7 +10,7 @@ Uso:  python3 terras-raras/conferir.py                                 (só as p
 Regras:
 - toda linha tem fonte (link http ou https) e data da conferência (verificado_em, AAAA-MM-DD, nunca no futuro);
 - datas das fontes em AAAA, AAAA-MM ou AAAA-MM-DD ("-" ou "sem data" quando a fonte não diz);
-- maiores acionistas de uma empresa sempre com link e data da fonte deles;
+- maiores acionistas e perfil de uma empresa (criação, vendas, outros projetos) sempre com link e data da fonte deles;
 - ids sem repetição; projetos_ids e empresas_ids apontam para linhas que existem;
 - municípios do mapa com o nome do IBGE;
 - numeros.csv: valor_grafico é número (ou vazio) e toda linha tem categoria;
@@ -36,7 +36,7 @@ PASTA = Path(__file__).resolve().parent
 TABELAS = ["empresas", "projetos", "licencas", "areas_potencial", "donos_terra", "numeros", "leis", "impactos",
            "processos_noticias", "propostas", "perda_processamento", "fluxos", "indicadores"]
 COLUNA_FONTE = {"propostas": "fonte_exemplo"}  # nas outras tabelas é fonte_url
-COLUNAS_DATA = ("data", "fonte_data", "data_pedido", "acionistas_data")
+COLUNAS_DATA = ("data", "fonte_data", "data_pedido", "acionistas_data", "perfil_data")
 QUEDA_MAXIMA = 0.20
 DATA_FONTE = re.compile(r"\d{4}(-\d{2}(-\d{2})?)?")
 DATA_CHEIA = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -112,6 +112,14 @@ def conferir(dados: dict[str, list[dict]], municipios: set[str], hoje: dt.date) 
                     erros.append(f"{onde}: maiores_acionistas sem link em acionistas_fonte_url")
                 if not DATA_FONTE.fullmatch(r.get("acionistas_data", "")):
                     erros.append(f"{onde}: maiores_acionistas sem data em acionistas_data (AAAA, AAAA-MM ou AAAA-MM-DD)")
+            if t == "empresas" and any(filled(r.get(k)) for k in ("fundada_em", "vendas_e_compras", "outros_projetos")):
+                # o perfil (criação, vendas e compras, outros projetos) tem fonte própria, com data
+                if not re.match(r"https?://\S+$", r.get("perfil_fonte_url", "")):
+                    erros.append(f"{onde}: perfil da empresa sem link em perfil_fonte_url")
+                if r.get("perfil_fonte_url_2") and not re.match(r"https?://\S+$", r["perfil_fonte_url_2"]):
+                    erros.append(f"{onde}: perfil_fonte_url_2 '{r['perfil_fonte_url_2']}' não é link")
+                if not DATA_FONTE.fullmatch(r.get("perfil_data", "")):
+                    erros.append(f"{onde}: perfil da empresa sem data em perfil_data (AAAA, AAAA-MM ou AAAA-MM-DD)")
             if t == "numeros":
                 if r.get("valor_grafico") and not NUMERO.fullmatch(r["valor_grafico"]):
                     erros.append(f"{onde}: valor_grafico '{r['valor_grafico']}' não é número")

@@ -53,6 +53,15 @@ def test_maiores_acionistas_sem_fonte_ou_data_barram():
     assert c.conferir(d, MUNICIPIOS, HOJE) == []
 
 
+def test_perfil_da_empresa_sem_fonte_ou_data_barra():
+    d = base()
+    d["empresas"][0]["fundada_em"] = "2004"
+    erros = c.conferir(d, MUNICIPIOS, HOJE)
+    assert any("perfil_fonte_url" in e for e in erros) and any("perfil_data" in e for e in erros)
+    d["empresas"][0].update(perfil_fonte_url="https://www.empresa.com/sobre", perfil_data="2026")
+    assert c.conferir(d, MUNICIPIOS, HOJE) == []
+
+
 def test_data_no_futuro_ou_invalida_barra():
     d = base()
     d["empresas"][0]["verificado_em"] = "2026-12-01"
