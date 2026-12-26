@@ -5953,7 +5953,6 @@
 "leg": [
 57
 ],
-"em_exercicio": true,
 "nome_civil": "ITAMAR PAIM PRUCH",
 "nascimento": "1977-04-05"
 },
@@ -7277,10 +7276,11 @@
 "id": "74383",
 "nome": "Giacobo",
 "uf": "PR",
-"partido": "PL",
+"partido": "PSD",
 "leg": [
 57
 ],
+"em_exercicio": true,
 "nome_civil": "FERNANDO LÚCIO GIACOBO",
 "nascimento": "1970-12-17"
 },
