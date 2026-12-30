@@ -1490,7 +1490,6 @@
 "leg": [
 57
 ],
-"em_exercicio": true,
 "nome_civil": "HILDO AUGUSTO DA ROCHA NETO",
 "nascimento": "1960-04-22"
 },
@@ -6881,6 +6880,7 @@
 "leg": [
 57
 ],
+"em_exercicio": true,
 "nome_civil": "Roseana Sarney Murad",
 "nascimento": "1953-06-01"
 },

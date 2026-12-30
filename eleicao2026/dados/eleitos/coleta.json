@@ -1,5 +1,5 @@
 {
- "coletado_em": "2026-12-26 08:20",
+ "coletado_em": "2026-12-30 09:23",
  "fontes": {
   "resultados": {
    "url": "https://resultados.tse.jus.br/oficial/app/index.html",
@@ -8,16 +8,16 @@
   "candidatos": {
    "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/consulta_cand_2026.zip",
    "pagina": "https://dadosabertos.tse.jus.br/dataset/candidatos-2026",
-   "publicado": "Sat, 26 Dec 2026 08:35:13 GMT",
+   "publicado": "Wed, 30 Dec 2026 11:35:00 GMT",
    "linhas": 20063,
-   "baixado_em": "2026-12-26"
+   "baixado_em": "2026-12-30"
   },
   "vagas": {
    "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_vagas/consulta_vagas_2026.zip",
    "pagina": "https://dadosabertos.tse.jus.br/dataset/candidatos-2026",
-   "publicado": "Sat, 26 Dec 2026 08:33:14 GMT",
+   "publicado": "Wed, 30 Dec 2026 11:33:12 GMT",
    "linhas": 108,
-   "baixado_em": "2026-12-26"
+   "baixado_em": "2026-12-30"
   },
   "camara": {
    "url": "https://dadosabertos.camara.leg.br/api/v2/deputados",
