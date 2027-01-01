@@ -14,6 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parents[3] / "etl"))
+sys.path.insert(0, str(Path(__file__).parents[3] / "etl" / "tests"))
+
+import relogio  # noqa: E402
+relogio.parar()  # os dados fictícios são de 2025 e 2026: veja etl/tests/relogio.py
 
 import requests  # noqa: E402
 
