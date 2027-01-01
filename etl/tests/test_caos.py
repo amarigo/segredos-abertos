@@ -8,11 +8,13 @@ Cada teste é um experimento:
 - Resultado esperado: ou a coleta usa a última cópia boa, ou deixa o dado de fora e AVISA (meta.avisos), ou
   para de vez sem gerar nada (e o site publicado antes continua no ar). Nunca publica dado errado calado.
 """
+import datetime as dt
 import os
 import time
 from datetime import datetime, timezone
 
 import pytest
+import time_machine
 
 from fakegov import FakeGov
 from sa_etl import util
@@ -143,6 +145,19 @@ def test_cota_camara_fora_do_ar_usa_copia_antiga(coleta):
     ruim = coleta.rodar()
     assert coleta.ler(ruim, "meta.json")["total_gasto"] == coleta.ler(boa, "meta.json")["total_gasto"]
     assert any("camara-cota-2025" in a for a in coleta.ler(ruim, "meta.json")["avisos"])
+
+
+def test_cota_camara_de_ano_fechado_nao_e_baixada_de_novo_na_virada_do_ano(coleta):
+    """Em 01/01/2027 2025 virou ano fechado: a cópia guardada da cota vale para sempre (só muda com VERSAO_COTA),
+    então a Câmara fora do ar não muda nada e não vira aviso."""
+    gov = coleta.usar(FakeGov())
+    boa = coleta.rodar()
+    _envelhecer(coleta.cache, "camara-cota-*")
+    gov.falhar(COTA, "timeout")
+    with time_machine.travel(dt.datetime(2027, 1, 1, 6, 0, tzinfo=dt.timezone.utc), tick=True):
+        ruim = coleta.rodar()
+    assert coleta.ler(ruim, "meta.json")["total_gasto"] == coleta.ler(boa, "meta.json")["total_gasto"]
+    assert not any("camara-cota-2025" in a or "Cota da Câmara 2025" in a for a in coleta.ler(ruim, "meta.json")["avisos"])
 
 
 @pytest.mark.parametrize("modo", ["html", "truncado", "vazio"])

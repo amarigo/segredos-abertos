@@ -74,7 +74,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r etl/requirements.txt
+      # requirements-dev: os geradores de dados fictícios usam o relógio fixo dos testes (etl/tests/relogio.py)
+      - run: pip install -r etl/requirements.txt -r etl/requirements-dev.txt
       - name: Dados fictícios para o navegador
         run: |
           python etl/tests/gerar_dados_teste.py site/public/data

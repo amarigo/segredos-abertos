@@ -56,6 +56,10 @@ causam dano real. Por isso a estratégia junta três ideias:
   de sócios termina; para qualquer lista de despesas, todas as somas do site batem.
 - **Integração**: `tests/fakegov.py` imita os sites da Câmara, do Senado, da Receita e do Portal da Transparência
   com dados fictícios. A coleta roda inteira, como no GitHub Actions, e o resultado passa pela conferência.
+- **Relógio fixo**: os dados fictícios são de 2025 e 2026, então os testes e os geradores de dados dos testes de
+  navegador rodam como se fosse 30/12/2026 (`etl/tests/relogio.py`). Sem isso, a virada de 2026 para 2027 quebrou
+  os testes: a coleta decide pelo dia quais anos ainda mudam e quais anos mostrar. Teste de outro dia usa
+  `time_machine.travel` (como a virada do ano em `test_caos.py`) ou passa `hoje=`.
 - **Navegador**: o site de verdade (build de produção) com os dados fictícios, no Chrome de computador e de celular.
 
 ## 3. Engenharia de caos

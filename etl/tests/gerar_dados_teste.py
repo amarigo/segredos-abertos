@@ -12,6 +12,9 @@ import requests
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+import relogio  # noqa: E402
+relogio.parar()  # os dados fictícios são de 2025 e 2026: veja relogio.py
+
 from fakegov import FakeGov  # noqa: E402
 from sa_etl import build, representantes  # noqa: E402
 from sa_etl.validar import validar  # noqa: E402

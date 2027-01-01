@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+import relogio
+relogio.parar()  # antes de importar o resto: os dados fictícios são de 2025 e 2026 (veja etl/tests/relogio.py)
 from faketse import FakeTSE, instalar
 from mg_etl import tse
 from sa_etl import build as build_nac, pagamentos, util

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+import relogio
+relogio.parar()  # antes de importar o resto: os dados fictícios são de 2025 e 2026 (veja relogio.py)
 from fakegov import FakeGov, instalar
 from sa_etl import build, representantes, util
 from sa_etl.validar import validar

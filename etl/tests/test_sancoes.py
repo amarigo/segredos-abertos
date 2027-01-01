@@ -221,9 +221,11 @@ def test_tcu_fora_do_ar_usa_copia(tmp_path, monkeypatch):
     gov = instalar(monkeypatch, FakeGov(anos=(2025,)))
     l1, _ = s.coletar_tcu(tmp_path)
     assert len(l1["tcu_inidoneos"]) == 1
-    for f in tmp_path.glob("*.json"):  # cópia de ontem
+    # cópia de anteontem, pelo dia da coleta (date.today(); nos testes, o do relogio.py)
+    anteontem = (dt.datetime.now() - dt.timedelta(days=2)).timestamp()
+    for f in tmp_path.glob("*.json"):
         import os
-        os.utime(f, (f.stat().st_atime - 2 * 86400, f.stat().st_mtime - 2 * 86400))
+        os.utime(f, (anteontem, anteontem))
     gov.falhar("certidoes.apps.tcu.gov.br", "500", 1.0)
     l2, sit = s.coletar_tcu(tmp_path)
     assert len(l2["tcu_inidoneos"]) == 1 and sit["tcu_inidoneos"]["situacao"] == "copia"  # a página diz que é cópia
