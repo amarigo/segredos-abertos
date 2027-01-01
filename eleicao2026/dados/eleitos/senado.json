@@ -300,16 +300,6 @@
 "fim_mandato": "2027-01-31"
 },
 {
-"id": "5422",
-"nome": "Marcos Rogério",
-"nome_civil": "Marcos Rogério da Silva Brito",
-"uf": "RO",
-"partido": "PL",
-"nascimento": "1978-07-07",
-"participacao": "Titular",
-"fim_mandato": "2027-01-31"
-},
-{
 "id": "5502",
 "nome": "Plínio Valério",
 "nome_civil": "Francisco Plínio Valério Tomaz",
@@ -636,6 +626,16 @@
 "uf": "SC",
 "partido": "MDB",
 "nascimento": "1943-05-28",
+"participacao": "1º Suplente",
+"fim_mandato": "2027-01-31"
+},
+{
+"id": "6021",
+"nome": "Dr. Samuel Araújo",
+"nome_civil": "Samuel Pereira de Araujo",
+"uf": "RO",
+"partido": "PSD",
+"nascimento": "1957-06-01",
 "participacao": "1º Suplente",
 "fim_mandato": "2027-01-31"
 },
